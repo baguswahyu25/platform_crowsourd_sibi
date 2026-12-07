@@ -10,11 +10,22 @@
             <x-button variant="primary" icon="download">Cetak Ringkasan Laporan</x-button>
         </div>
 
+        <form method="GET" action="{{ route('admin.laporan.index') }}" class="flex items-center gap-3">
+            <label for="report-category" class="text-sm font-bold text-slate-700">Kategori</label>
+            <select id="report-category" name="category" class="rounded-xl border-slate-300 text-sm">
+                <option value="">Semua Kategori</option>
+                @foreach(\App\Services\SibiTaxonomyService::categories() as $id => $definition)
+                    <option value="{{ $id }}" @selected($category === $id)>{{ $definition['name'] }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold">Terapkan</button>
+        </form>
+
         <!-- 3 Summary Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <x-card title="Total Sampel Diunggah" value="{{ $datasets->count() }} Berkas" icon="folder" trend="Multi-Upload Per Contributor" :trendUp="true" />
             <x-card title="Tingkat Kelulusan Validasi" value="{{ $datasets->count() > 0 ? round(($datasets->filter(fn($d) => ($d->status->value ?? $d->status) === 'validated')->count() / $datasets->count()) * 100, 1) . '%' : '0%' }}" icon="analytics" trend="Persentase Dataset Valid" :trendUp="true" />
-            <x-card title="Total Sampel Tervalidasi" value="{{ $datasets->filter(fn($d) => ($d->status->value ?? $d->status) === 'validated')->count() }} Berkas" icon="fact_check" trend="Siap Dipakai AI Training" :trendUp="true" />
+            <x-card title="Total Sampel Tervalidasi" value="{{ $datasets->filter(fn($d) => ($d->status->value ?? $d->status) === 'validated')->count() }} Berkas" icon="fact_check" trend="Dataset Terverifikasi" :trendUp="true" />
         </div>
 
         <!-- Contributor Activity & Multi-Upload Table -->

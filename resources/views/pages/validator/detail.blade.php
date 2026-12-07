@@ -1,6 +1,6 @@
 <x-app-layout title="Peninjauan & Validasi Sample SIBI - Validator" role="validator">
     <div class="space-y-6">
-        <x-breadcrumb :items="['Panel Validator' => route('validator.dashboard'), 'Antrean Validasi' => route('validator.antrean'), 'Peninjauan Sample' => '']" />
+        <x-breadcrumb :items="['Panel Validator' => route('validator.dashboard'), 'Antrean Validasi' => route('validator.antrean'), 'Peninjauan Sampel' => '']" />
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <!-- Media Player Section (7 Cols Desktop) -->
@@ -9,7 +9,11 @@
                 <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
                     <div class="flex items-center justify-between">
                         <div>
-                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-600">Kategori Dataset: {{ $dataset->category ?? 'Alphabet' }}</span>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-600">
+                                Kategori Dataset: {{ $dataset->category_display ?? 'Alfabet' }}
+                                @if(!empty($dataset->subcategory_display)) • {{ $dataset->subcategory_display }} @endif
+                                @if(!empty($dataset->group_name)) • {{ $dataset->group_name }} @endif
+                            </span>
                             <h1 class="text-xl font-black text-slate-900 mt-0.5">{{ $dataset->title }}</h1>
                             <p class="text-xs text-slate-500">Label: "{{ $dataset->sign_label }}"</p>
                         </div>
@@ -33,11 +37,11 @@
                     </div>
 
                     <!-- Short Story Transcript (Khusus Kategori Short Story) -->
-                    @if(($dataset->category ?? '') === 'Short Story' || !empty($dataset->story_content))
+                    @if($dataset->taxonomy_category_id === 'short_story' || !empty($dataset->story_content))
                         <div class="bg-purple-50 p-5 rounded-2xl border border-purple-200 space-y-2">
                             <div class="flex items-center gap-2 text-purple-900 font-extrabold text-xs">
                                 <span class="material-symbols-outlined text-base text-purple-700">auto_stories</span>
-                                <span>Naskah / Transkrip Cerita Pendek (Contributor-Generated):</span>
+                                <span>{{ $dataset->taxonomy_category_id === 'sentence' ? 'Teks Kalimat' : 'Naskah / Transkrip Cerpen' }}</span>
                             </div>
                             <p class="text-xs text-purple-900 leading-relaxed italic bg-white p-3.5 rounded-xl border border-purple-100">
                                 "{{ $dataset->story_content ?? $dataset->description }}"
@@ -52,7 +56,7 @@
                             <span class="font-bold text-slate-800">{{ $dataset->user->name ?? $dataset->contributor_code }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-500 font-medium">Status Validasi AI:</span>
+                            <span class="text-slate-500 font-medium">Status Validasi Awal:</span>
                             <span class="font-bold text-emerald-700">✓ LULUS ({{ strtoupper($dataset->auto_validation_status) }})</span>
                         </div>
                         <div class="flex justify-between">
@@ -65,8 +69,8 @@
                 <!-- OpenCV AI Analysis Breakdown Card -->
                 <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
                     <h3 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                        <span class="material-symbols-outlined text-blue-600">smart_toy</span>
-                        Hasil Analisis Otomatis AI (OpenCV)
+                        <span class="material-symbols-outlined text-blue-600">fact_check</span>
+                        HASIL VALIDASI AWAL KUALITAS VIDEO (OPENCV)
                     </h3>
 
                     <div class="grid grid-cols-2 gap-3 text-xs">
@@ -87,7 +91,7 @@
                         </div>
                         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
                             <span class="text-[10px] text-slate-400 font-bold uppercase block">Resolusi</span>
-                            <span class="font-bold text-slate-900 text-sm">{{ $dataset->resolution_status ?? 'Sesuai Standar' }}</span>
+                            <span class="font-bold text-slate-900 text-sm">{{ $dataset->resolution_status ?? 'Memenuhi Kriteria' }}</span>
                             <span class="text-[10px] text-slate-400 block">{{ $dataset->video_width ?? 1920 }}×{{ $dataset->video_height ?? 1080 }}</span>
                         </div>
                     </div>
@@ -117,7 +121,7 @@
                                 <input type="radio" name="status" value="rejected" class="text-rose-600 focus:ring-rose-500 mr-3" />
                                 <div>
                                     <span class="text-xs font-bold text-rose-900 block">✕ TOLAK DATASET / TIDAK VALID (REJECTED)</span>
-                                    <span class="text-[11px] text-rose-700">Peragaan tidak sesuai standar SIBI. Kontributor diminta upload ulang.</span>
+                                    <span class="text-[11px] text-rose-700">Peragaan tidak sesuai dengan kriteria SIBI. Kontributor diminta mengunggah ulang video.</span>
                                 </div>
                             </label>
                         </div>

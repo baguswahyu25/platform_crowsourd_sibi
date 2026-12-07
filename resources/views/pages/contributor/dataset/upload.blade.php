@@ -1,110 +1,114 @@
 <x-app-layout title="Unggah Dataset - SIBI Dataset Platform" role="contributor">
     @php
         $isLockedFlow = isset($selectedNeed) && $selectedNeed !== null;
-        $initialCategory = request()->query('category') ?? ($selectedNeed->category_id ?? 'alphabet');
-        if ($initialCategory === 'idiom_expression') $initialCategory = 'kata_imbuhan';
     @endphp
 
     <div class="max-w-6xl mx-auto space-y-8" x-data="{
         isLocked: {{ $isLockedFlow ? 'true' : 'false' }},
-        activeCategory: '{{ $initialCategory }}',
-        activeSubcategory: '{{ $isLockedFlow ? ($selectedNeed->subcategory ?? 'letters') : 'letters' }}',
-        activeWordSubcategory: 'Kata ganti diri',
-        selectedNeedId: '{{ $selectedNeed->id ?? '' }}',
-        
-        // Contributor-Generated Inputs (Sentence & Short Story)
-        sentenceContent: '{{ old('sentence_content', '') }}',
-        storyTitle: '{{ old('title', '') }}',
-        storyLabel: '{{ old('sign_label', '') }}',
-        storyContent: '{{ old('story_content', '') }}',
-        descriptionText: '{{ old('description', '') }}',
-
-        // Master Needs Data from Backend
+        taxonomy: {{ Js::from($taxonomyTree) }},
         needs: {{ Js::from($needs) }},
 
-        get filteredNeeds() {
+        // Cascading Dependent Dropdown States (Flow A)
+        activeCategory: {{ Js::from($selectedNeed?->taxonomy_category_id ?? old('category_id', $uploadCategory ?? '')) }},
+        activeSubcategory: '',
+        activeGroup: '',
+        selectedNeedId: '',
+        selectedLabel: '',
+        descriptionText: {{ Js::from(old('description', '')) }},
+        selectedNeed: null,
+        dynamicTitle: {{ Js::from(old('title', '')) }},
+        dynamicLabel: {{ Js::from(old('sign_label', '')) }},
+        sentenceContent: {{ Js::from(old('sentence_content', '')) }},
+        storyContent: {{ Js::from(old('story_content', '')) }},
+
+        get isDynamic() {
+            return !!this.taxonomy[this.activeCategory]?.dynamic;
+        },
+
+        get hasSubcategories() {
+            return !!(this.activeCategory && this.taxonomy[this.activeCategory] && this.taxonomy[this.activeCategory].has_subcategories);
+        },
+        get subcategoryOptions() {
+            if (!this.hasSubcategories) return [];
+            return Object.keys(this.taxonomy[this.activeCategory].subcategories || {});
+        },
+        get hasGroups() {
+            return !!(this.hasSubcategories
+                && this.activeSubcategory
+                && this.taxonomy[this.activeCategory].subcategories[this.activeSubcategory]
+                && this.taxonomy[this.activeCategory].subcategories[this.activeSubcategory].has_groups);
+        },
+        get groupOptions() {
+            if (!this.hasGroups) return [];
+            return Object.keys(this.taxonomy[this.activeCategory].subcategories[this.activeSubcategory].groups || {});
+        },
+        get availableNeedOptions() {
+            if (!this.activeCategory || !this.taxonomy[this.activeCategory]) return [];
+            const cat = this.taxonomy[this.activeCategory];
+            if (cat.has_subcategories && !this.activeSubcategory) return [];
+            if (this.hasGroups && !this.activeGroup) return [];
+
             return this.needs.filter(n => {
-                if (n.status === 'inactive') return false;
-                if (this.activeCategory === 'alphabet') {
-                    return (n.category_id === 'alphabet' || n.category === 'Abjad') && 
-                           (this.activeSubcategory === 'letters' ? (n.subcategory === 'letters' || n.title.startsWith('Huruf')) : (n.subcategory === 'numbers' || n.title.startsWith('Angka')));
-                } else if (this.activeCategory === 'word') {
-                    return (n.category_id === 'word' || n.category === 'Kata') && 
-                           (n.subcategory === this.activeWordSubcategory);
-                } else if (this.activeCategory === 'kata_imbuhan' || this.activeCategory === 'idiom_expression') {
-                    return n.category_id === 'kata_imbuhan' || n.category_id === 'idiom_expression' || n.category === 'Kata Imbuhan';
-                }
-                return false;
+                if ((n.status?.value || n.status) === 'inactive') return false;
+                if (n.category_id !== this.activeCategory) return false;
+                if (cat.has_subcategories && (n.subcategory || '') !== this.activeSubcategory) return false;
+                if (!cat.has_subcategories && (n.subcategory || '') !== '') return false;
+                if (this.hasGroups && (n.group_name || '') !== this.activeGroup) return false;
+                return true;
             });
         },
 
-        selectedNeed: null,
-
-        selectCategory(cat) {
+        onCategoryChange() {
             if (this.isLocked) return;
-            this.activeCategory = cat;
-            if (cat !== 'sentence' && cat !== 'short_story') {
-                this.updateSelectedNeed();
-            }
+            this.activeSubcategory = '';
+            this.activeGroup = '';
+            this.selectedNeedId = '';
+            this.selectedLabel = '';
+            this.selectedNeed = null;
+            this.dynamicTitle = '';
+            this.dynamicLabel = '';
+            this.sentenceContent = '';
+            this.storyContent = '';
         },
-
-        selectSubcategory(sub) {
+        onSubcategoryChange() {
             if (this.isLocked) return;
-            this.activeSubcategory = sub;
-            this.updateSelectedNeed();
+            this.activeGroup = '';
+            this.selectedNeedId = '';
+            this.selectedLabel = '';
+            this.selectedNeed = null;
         },
-
-        selectWordSubcategory(sub) {
+        onGroupChange() {
             if (this.isLocked) return;
-            this.activeWordSubcategory = sub;
-            this.updateSelectedNeed();
+            this.selectedNeedId = '';
+            this.selectedLabel = '';
+            this.selectedNeed = null;
         },
-
-        updateSelectedNeed() {
-            if (this.isLocked) return;
-            if (this.filteredNeeds.length > 0) {
-                this.selectedNeed = this.filteredNeeds[0];
-                this.selectedNeedId = this.filteredNeeds[0].id;
-            } else {
-                this.selectedNeed = null;
-                this.selectedNeedId = '';
-            }
-        },
-
         onNeedChange(id) {
             if (this.isLocked) return;
-            this.selectedNeed = this.needs.find(n => n.id == id) || null;
-            this.selectedNeedId = id;
+            const found = this.availableNeedOptions.find(n => String(n.id) === String(id)) || null;
+            this.selectedNeed = found;
+            this.selectedNeedId = found ? found.id : '';
+            this.selectedLabel = found ? found.title : '';
         },
 
         init() {
-            @if($isLockedFlow)
-                const selId = {{ $selectedNeed->id }};
-                const found = this.needs.find(n => n.id == selId);
-                if (found) {
-                    this.selectedNeed = found;
-                    this.selectedNeedId = found.id;
-                    if (found.category_id) this.activeCategory = (found.category_id === 'idiom_expression') ? 'kata_imbuhan' : found.category_id;
-                    if (found.subcategory) {
-                        this.activeSubcategory = found.subcategory;
-                        this.activeWordSubcategory = found.subcategory;
-                    }
-                }
-            @else
-                if (this.activeCategory !== 'sentence' && this.activeCategory !== 'short_story') {
-                    this.updateSelectedNeed();
-                }
-            @endif
+            if (this.isLocked) return;
+
+            const oldId = {{ Js::from(old('dataset_need_id')) }};
+            const oldSubcategory = {{ Js::from(old('subcategory')) }};
+            const oldGroup = {{ Js::from(old('word_group')) }};
+            if (!this.taxonomy[this.activeCategory]) this.activeCategory = '';
+            if (this.isDynamic) return;
+
+            this.$nextTick(() => {
+                this.activeSubcategory = this.subcategoryOptions.includes(oldSubcategory) ? oldSubcategory : '';
+                this.$nextTick(() => {
+                    this.activeGroup = this.groupOptions.includes(oldGroup) ? oldGroup : '';
+                    this.$nextTick(() => this.onNeedChange(oldId));
+                });
+            });
         }
     }">
-
-        <!-- Error Alert Banners -->
-        @if(session('error'))
-            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center gap-3 shadow-xs">
-                <span class="material-symbols-outlined text-rose-600 text-xl">error</span>
-                <span>{{ session('error') }}</span>
-            </div>
-        @endif
 
         @if($errors->any())
             <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold space-y-1 shadow-xs">
@@ -132,7 +136,7 @@
                     </div>
                     <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">Unggah Dataset Kebutuhan Khusus</h1>
                     <p class="text-sm text-slate-600 max-w-2xl leading-relaxed">
-                        Anda memasuki alur pengunggahan khusus untuk label yang dipilih dari Kebutuhan Dataset. Kategori dan label telah terkunci otomatis secara terikat.
+                        Anda memasuki alur pengunggahan khusus untuk label yang dipilih dari Kebutuhan Dataset. Kategori, subkategori, kelompok, dan label telah terkunci otomatis secara terikat.
                     </p>
                 </div>
 
@@ -156,15 +160,18 @@
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div class="bg-white p-4 rounded-2xl border border-blue-100">
-                                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Selected Category</span>
-                                    <p class="text-base font-black text-slate-900">{{ $selectedNeed->category }}</p>
+                                <div class="bg-white p-4 rounded-2xl border border-blue-100 space-y-1">
+                                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Kategori Terpilih</span>
+                                    <p class="text-base font-black text-slate-900">{{ $taxonomyTree[$selectedNeed->taxonomy_category_id]['name'] }}</p>
                                     @if(!empty($selectedNeed->subcategory))
-                                        <span class="text-xs text-slate-500 font-semibold">Subkategori: {{ $selectedNeed->subcategory }}</span>
+                                        <span class="text-xs text-slate-600 font-semibold block">Subkategori: {{ \App\Services\SibiTaxonomyService::subcategoryName($selectedNeed->taxonomy_category_id, $selectedNeed->subcategory) }}</span>
+                                    @endif
+                                    @if(!empty($selectedNeed->group_name))
+                                        <span class="inline-block px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-100">Kelompok: {{ $selectedNeed->group_name }}</span>
                                     @endif
                                 </div>
                                 <div class="bg-white p-4 rounded-2xl border border-blue-100">
-                                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Selected Label</span>
+                                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">Label Terpilih</span>
                                     <p class="text-base font-black text-blue-600">{{ $selectedNeed->title }}</p>
                                 </div>
                             </div>
@@ -174,12 +181,18 @@
                         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
                             <form action="{{ route('contributor.dataset.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6" id="uploadFormLocked">
                                 @csrf
+                                <input type="hidden" name="upload_flow" value="locked">
                                 <input type="hidden" name="dataset_need_id" value="{{ $selectedNeed->id }}">
-                                <input type="hidden" name="category" value="{{ $selectedNeed->category }}">
-                                <input type="hidden" name="category_id" value="{{ $selectedNeed->category_id }}">
-                                <input type="hidden" name="subcategory" value="{{ $selectedNeed->subcategory }}">
-                                <input type="hidden" name="title" value="Peragaan {{ $selectedNeed->title }}">
-                                <input type="hidden" name="sign_label" value="{{ $selectedNeed->title }}">
+                                <input type="hidden" name="category" value="{{ $taxonomyTree[$selectedNeed->taxonomy_category_id]['name'] }}">
+                                <input type="hidden" name="category_id" value="{{ $selectedNeed->taxonomy_category_id }}">
+                                @if($taxonomyTree[$selectedNeed->taxonomy_category_id]['dynamic'])
+                                    @include('pages.contributor.dataset.dynamic-fields')
+                                @else
+                                    <input type="hidden" name="subcategory" value="{{ $selectedNeed->subcategory }}">
+                                    <input type="hidden" name="word_group" value="{{ $selectedNeed->group_name }}">
+                                    <input type="hidden" name="title" value="Peragaan {{ $selectedNeed->title }}">
+                                    <input type="hidden" name="sign_label" value="{{ $selectedNeed->title }}">
+                                @endif
 
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Deskripsi Tambahan (Opsional)</label>
@@ -188,7 +201,7 @@
 
                                 <!-- Upload Area Video -->
                                 <div class="space-y-2">
-                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">File Video Peragaan (Maksimal 3 MB)</label>
+                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">File Video Peragaan (Maksimal 10 MB)</label>
                                     <div class="border-2 border-dashed border-slate-300 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-600 transition cursor-pointer relative group">
                                         <div class="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-1 group-hover:scale-110 transition">
                                             <span class="material-symbols-outlined text-4xl">cloud_upload</span>
@@ -197,7 +210,7 @@
                                             <p class="font-bold text-slate-800 text-base mb-1">Seret dan letakkan file video di sini</p>
                                             <p class="text-xs text-slate-500 mb-4">atau</p>
                                             <button class="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs shadow-md pointer-events-none" type="button">Pilih Video</button>
-                                            <p class="text-[11px] text-slate-400 mt-4">Format didukung: MP4, MOV, AVI (Maksimal 3 MB)</p>
+                                            <p class="text-[11px] text-slate-400 mt-4">Format didukung: MP4, MOV, AVI (Maksimal 10 MB)</p>
                                         </div>
                                         <input accept="video/*" class="absolute inset-0 opacity-0 cursor-pointer" type="file" name="dataset_file" id="file-input-locked" required onchange="handleFileSelectLocked(this)">
                                     </div>
@@ -244,381 +257,194 @@
             </div>
         @else
             <!-- ========================================================================= -->
-            <!-- FLOW A: UPLOAD DATASET FROM CONTRIBUTOR PANEL (FULL SELECTION CONTROL) -->
+            <!-- FLOW A: UPLOAD DATASET WITH CASCADING DEPENDENT DROPDOWNS -->
             <!-- ========================================================================= -->
             <div>
                 <!-- Hero Heading -->
                 <div class="mb-6">
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="px-3 py-0.5 bg-purple-100 text-purple-800 text-[10px] font-extrabold rounded-full uppercase tracking-wider">Flow A: Kontrol Pilihan Bebas</span>
-                        <span class="text-xs text-slate-400">• Dari Menu Panel Kontributor</span>
+                        <span class="px-3 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-extrabold rounded-full uppercase tracking-wider">Unggah Video SIBI</span>
+                        <span class="text-xs text-slate-400">• Struktur Kategori Resmi Penelitian</span>
                     </div>
-                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">Upload Dataset Umum</h1>
+                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">Unggah Video Dataset SIBI</h1>
                     <p class="text-sm text-slate-600 max-w-2xl leading-relaxed">
-                        Pilih kategori dataset (Abjad, Kata, Kata Imbuhan, Kalimat, atau Cerita Pendek).
+                        Pilih kategori utama. Untuk Alfabet, Kata, atau Idiom/Ungkapan/Kata Majemuk, pilih label yang tersedia. Untuk Kalimat atau Cerpen, isi teks yang Anda peragakan.
                     </p>
                 </div>
 
-                <!-- 5 MAIN CATEGORY SELECTION TABS -->
-                <div class="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-2 mb-6">
-                    <button type="button" @click="selectCategory('alphabet')" :class="activeCategory === 'alphabet' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-outlined text-base">abc</span>
-                        A. Abjad
-                    </button>
-                    <button type="button" @click="selectCategory('word')" :class="activeCategory === 'word' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-outlined text-base">spellcheck</span>
-                        B. Kata
-                    </button>
-                    <button type="button" @click="selectCategory('kata_imbuhan')" :class="activeCategory === 'kata_imbuhan' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-outlined text-base">auto_awesome</span>
-                        C. Kata Imbuhan
-                    </button>
-                    <button type="button" @click="selectCategory('sentence')" :class="activeCategory === 'sentence' ? 'bg-teal-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-outlined text-base">notes</span>
-                        D. Kalimat
-                    </button>
-                    <button type="button" @click="selectCategory('short_story')" :class="activeCategory === 'short_story' ? 'bg-purple-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-outlined text-base">auto_stories</span>
-                        E. Cerita Pendek
-                    </button>
-                </div>
-
-                <!-- PREDEFINED CATEGORIES FORM (Alphabet, Word, Kata Imbuhan) -->
-                <div x-show="activeCategory !== 'sentence' && activeCategory !== 'short_story'" class="space-y-6">
-                    <!-- Subcategory Selector for Alphabet -->
-                    <div x-show="activeCategory === 'alphabet'" class="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 flex items-center gap-3">
-                        <span class="text-xs font-bold text-blue-900 uppercase tracking-wider shrink-0">Subkategori Abjad:</span>
-                        <div class="flex gap-2">
-                            <button type="button" @click="selectSubcategory('letters')" :class="activeSubcategory === 'letters' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 hover:bg-slate-100'" class="px-4 py-1.5 rounded-lg text-xs font-bold transition">
-                                1. Huruf (A - Z)
-                            </button>
-                            <button type="button" @click="selectSubcategory('numbers')" :class="activeSubcategory === 'numbers' ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 hover:bg-slate-100'" class="px-4 py-1.5 rounded-lg text-xs font-bold transition">
-                                2. Angka (1 - 10)
-                            </button>
+                <!-- Selected Need Summary Card -->
+                <template x-if="selectedNeed">
+                    <div class="bg-blue-50/80 border border-blue-200/80 rounded-3xl p-6 flex flex-col md:flex-row items-center gap-6 mb-6">
+                        <div class="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-blue-600/20">
+                            <span class="material-symbols-outlined text-3xl">dataset</span>
                         </div>
-                    </div>
-
-                    <!-- Subcategory Selector for Word (4 Official Subcategories) -->
-                    <div x-show="activeCategory === 'word'" class="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 flex flex-col gap-2">
-                        <span class="text-xs font-bold text-blue-900 uppercase tracking-wider">Subkategori Kata:</span>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" @click="selectWordSubcategory('Kata ganti diri')" :class="activeWordSubcategory === 'Kata ganti diri' ? 'bg-blue-600 text-white shadow-xs font-bold' : 'bg-white text-slate-700 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">
-                                1. Kata ganti diri
-                            </button>
-                            <button type="button" @click="selectWordSubcategory('Kata kerja (kata dasar)')" :class="activeWordSubcategory === 'Kata kerja (kata dasar)' ? 'bg-blue-600 text-white shadow-xs font-bold' : 'bg-white text-slate-700 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">
-                                2. Kata kerja (kata dasar)
-                            </button>
-                            <button type="button" @click="selectWordSubcategory('Kata benda')" :class="activeWordSubcategory === 'Kata benda' ? 'bg-blue-600 text-white shadow-xs font-bold' : 'bg-white text-slate-700 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">
-                                3. Kata benda
-                            </button>
-                            <button type="button" @click="selectWordSubcategory('Kata sifat')" :class="activeWordSubcategory === 'Kata sifat' ? 'bg-blue-600 text-white shadow-xs font-bold' : 'bg-white text-slate-700 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition">
-                                4. Kata sifat
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Label Selector -->
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Pilih Label Predefined Kebutuhan Dataset</label>
-                        <div class="relative">
-                            <select :value="selectedNeedId" @change="onNeedChange($event.target.value)" class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer">
-                                <template x-for="item in filteredNeeds" :key="item.id">
-                                    <option :value="item.id">
-                                        <span x-text="item.title"></span> (<span x-text="item.current_count"></span> Video Terkumpul)
-                                    </option>
-                                </template>
-                            </select>
-                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
-                        </div>
-                    </div>
-
-                    <!-- Selected Need Summary Card -->
-                    <template x-if="selectedNeed">
-                        <div class="bg-blue-50/80 border border-blue-200/80 rounded-3xl p-6 flex flex-col md:flex-row items-center gap-6">
-                            <div class="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-blue-600/20">
-                                <span class="material-symbols-outlined text-3xl">dataset</span>
-                            </div>
-                            <div class="flex-1 w-full">
-                                <div class="flex justify-between items-center mb-3">
-                                    <h3 class="text-base font-bold text-blue-900" x-text="selectedNeed.category + ': ' + selectedNeed.title"></h3>
-                                    <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-bold" x-text="selectedNeed.current_count + ' Video Terkumpul'"></span>
+                        <div class="flex-1 w-full">
+                            <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+                                <div>
+                                    <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">
+                                        <span x-text="selectedNeed.category"></span>
+                                        <template x-if="selectedNeed.subcategory">
+                                            <span> &bull; <span x-text="taxonomy[activeCategory].subcategories[selectedNeed.subcategory]?.name || selectedNeed.subcategory"></span></span>
+                                        </template>
+                                        <template x-if="selectedNeed.group_name">
+                                            <span> &bull; <span x-text="selectedNeed.group_name"></span></span>
+                                        </template>
+                                    </span>
+                                    <h3 class="text-base font-bold text-blue-900" x-text="'Label Terpilih: ' + selectedNeed.title"></h3>
                                 </div>
-                                <div class="bg-white/80 p-3 rounded-xl border border-white">
-                                    <p class="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1">Status Pengumpulkan Video</p>
-                                    <p class="font-bold text-blue-600 text-sm" x-text="selectedNeed.current_count + ' Video Telah Terkumpul'"></p>
-                                </div>
+                                <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-bold" x-text="selectedNeed.current_count + ' Video Terkumpul'"></span>
                             </div>
                         </div>
-                    </template>
+                    </div>
+                </template>
 
-                    <!-- Form Layout -->
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                        <div class="lg:col-span-8 space-y-6">
-                            <div class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm">
-                                <form action="{{ route('contributor.dataset.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6" id="uploadFormGeneral">
-                                    @csrf
-                                    <input type="hidden" name="dataset_need_id" :value="selectedNeedId">
-                                    <input type="hidden" name="category" :value="activeCategory">
-                                    <input type="hidden" name="subcategory" :value="activeCategory === 'word' ? activeWordSubcategory : activeSubcategory">
-                                    <input type="hidden" name="title" :value="selectedNeed ? 'Peragaan ' + selectedNeed.title : 'Peragaan SIBI'">
-                                    <input type="hidden" name="sign_label" :value="selectedNeed ? selectedNeed.title : 'Label SIBI'">
+                <!-- Form Layout -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    <div class="lg:col-span-8 space-y-6">
+                        <div class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm">
+                            <form action="{{ route('contributor.dataset.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6" id="uploadFormGeneral">
+                                @csrf
+                                <input type="hidden" name="upload_flow" value="general">
+                                <input type="hidden" name="dataset_need_id" :value="selectedNeedId">
+                                <input type="hidden" name="category" :value="activeCategory ? (taxonomy[activeCategory]?.name || '') : ''">
+                                <input type="hidden" name="title" :disabled="isDynamic" :value="selectedLabel ? 'Peragaan ' + selectedLabel : ''">
+                                <input type="hidden" name="sign_label" :disabled="isDynamic" :value="selectedLabel">
 
+                                <!-- CASCADING / DEPENDENT DROPDOWNS -->
+                                <div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-5 space-y-4">
+                                    <div class="flex items-center gap-2 text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+                                        <span class="material-symbols-outlined text-blue-600 text-base">account_tree</span>
+                                        <span>Pemilihan Kategori & Label Dataset</span>
+                                    </div>
+
+                                    <!-- 1. Kategori Utama -->
                                     <div>
-                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Deskripsi Tambahan (Opsional)</label>
-                                        <textarea name="description" x-model="descriptionText" class="w-full p-4 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none text-sm transition resize-none" placeholder="Tambahkan deskripsi singkat mengenai video peragaan..." rows="3"></textarea>
-                                    </div>
-
-                                    <!-- Upload Area Video -->
-                                    <div class="relative group">
-                                        <div class="border-2 border-dashed border-slate-300 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-600 transition cursor-pointer">
-                                            <div class="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-1 group-hover:scale-110 transition">
-                                                <span class="material-symbols-outlined text-4xl">cloud_upload</span>
-                                            </div>
-                                            <div class="text-center">
-                                                <p class="font-bold text-slate-800 text-base mb-1">Seret dan letakkan file video di sini</p>
-                                                <p class="text-xs text-slate-500 mb-4">atau</p>
-                                                <button class="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs shadow-md pointer-events-none" type="button">Pilih Video</button>
-                                                <p class="text-[11px] text-slate-400 mt-4">Format didukung: MP4, MOV, AVI (Maksimal 3 MB)</p>
-                                            </div>
-                                            <input accept="video/*" class="absolute inset-0 opacity-0 cursor-pointer" type="file" name="dataset_file" id="file-input-general" required onchange="handleFileSelectGeneral(this)">
-                                        </div>
-                                    </div>
-
-                                    <div class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 items-center gap-4 group" id="file-preview-general">
-                                        <div class="w-20 h-16 bg-slate-900 rounded-xl flex items-center justify-center text-white shrink-0">
-                                            <span class="material-symbols-outlined text-3xl">play_circle</span>
-                                        </div>
-                                        <div class="flex-1 min-w-0">
-                                            <h4 class="font-bold text-slate-900 text-sm truncate mb-1" id="file-name-general">video_sample.mp4</h4>
-                                            <p class="text-xs text-slate-500" id="file-size-general">2.4 MB</p>
-                                        </div>
-                                        <button class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full transition" type="button" onclick="removeSelectedFileGeneral()">
-                                            <span class="material-symbols-outlined">close</span>
-                                        </button>
-                                    </div>
-
-                                    <div class="space-y-3 pt-2">
-                                        <div class="flex items-start space-x-3 bg-blue-50/50 p-3.5 rounded-2xl border border-blue-100">
-                                            <input class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" id="confirm-guidelines-general" type="checkbox" required>
-                                            <label class="text-xs font-semibold text-slate-700 cursor-pointer" for="confirm-guidelines-general">Saya telah memastikan video mengikuti panduan perekaman SIBI.</label>
-                                        </div>
-                                    </div>
-
-                                    <div class="flex items-center gap-4 pt-4 border-t border-slate-100">
-                                        <a href="{{ route('contributor.dashboard') }}" class="px-6 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
-                                            <span class="material-symbols-outlined text-sm">arrow_back</span>
-                                            Kembali ke Dashboard
-                                        </a>
-                                        <button class="flex-1 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2" type="submit">
-                                            <span class="material-symbols-outlined text-sm">publish</span>
-                                            Unggah Dataset
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-
-                        <div class="lg:col-span-4">
-                            <x-video-guidelines />
-                        </div>
-                    </div>
-                </div>
-
-                <!-- D. SENTENCE CATEGORY FORM (Contributor-Generated Sentence Content) -->
-                <div x-show="activeCategory === 'sentence'" class="space-y-6">
-                    <div class="bg-teal-50 border border-teal-200 rounded-3xl p-6 flex items-start gap-4">
-                        <div class="w-12 h-12 bg-teal-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-teal-600/20">
-                            <span class="material-symbols-outlined text-2xl">notes</span>
-                        </div>
-                        <div class="space-y-1">
-                            <h3 class="text-base font-extrabold text-teal-900">Kategori D. Kalimat (Sentence)</h3>
-                            <p class="text-xs text-teal-800 leading-relaxed">
-                                Kategori ini tidak menggunakan label predefined. Buat dan tuliskan kalimat Bahasa Indonesia Anda sendiri yang diperagakan, lalu unggah video SIBI.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                        <div class="lg:col-span-8 space-y-6">
-                            <div class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm">
-                                <form action="{{ route('contributor.dataset.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6" id="uploadFormSentence">
-                                    @csrf
-                                    <input type="hidden" name="category" value="sentence">
-                                    <input type="hidden" name="category_id" value="sentence">
-
-                                    <!-- Sentence Label / Content Input -->
-                                    <div class="space-y-2">
-                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            Kalimat Bahasa Indonesia (Sentence Label / Content) <span class="text-rose-500">*</span>
+                                        <label for="upload-category" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                            1. Kategori Utama <span class="text-rose-500">*</span>
                                         </label>
-                                        <textarea name="sentence_content" x-model="sentenceContent" required rows="4" placeholder="Tuliskan kalimat lengkap dalam Bahasa Indonesia yang Anda peragakan di dalam video (Contoh: Saya sedang belajar Bahasa Isyarat Indonesia.)..." class="w-full p-4 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-600 focus:border-teal-600 outline-none text-sm transition resize-none"></textarea>
-                                        <p class="text-[11px] text-slate-400">Kalimat ini akan menjadi label acuan teks resmi untuk sampel video SIBI Anda.</p>
+                                        <div class="relative">
+                                            <select id="upload-category" name="category_id" x-model="activeCategory" @change="onCategoryChange()" required class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer">
+                                                <option value="">-- Pilih Kategori Utama --</option>
+                                                @foreach($taxonomyTree as $id => $category)
+                                                    <option value="{{ $id }}">{{ $category['display_label'] }}</option>
+                                                @endforeach
+                                            </select>
+                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
+                                        </div>
                                     </div>
 
-                                    <!-- Video Upload -->
-                                    <div class="space-y-2">
-                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            Video Peragaan SIBI Kalimat (Maksimal 3 MB) <span class="text-rose-500">*</span>
+                                    <!-- 2. Subkategori (Tampil hanya jika kategori memiliki subkategori) -->
+                                    <div x-show="hasSubcategories" x-cloak>
+                                        <label for="upload-subcategory" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                            2. Subkategori <span class="text-rose-500">*</span>
                                         </label>
-                                        <div class="border-2 border-dashed border-slate-300 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 bg-slate-50/50 hover:bg-teal-50/50 hover:border-teal-600 transition cursor-pointer relative group">
-                                            <div class="w-16 h-16 rounded-2xl bg-teal-100 text-teal-600 flex items-center justify-center mb-1 group-hover:scale-110 transition">
-                                                <span class="material-symbols-outlined text-4xl">video_call</span>
-                                            </div>
-                                            <div class="text-center">
-                                                <p class="font-bold text-slate-800 text-base mb-1">Seret dan letakkan video kalimat di sini</p>
-                                                <p class="text-xs text-slate-500 mb-4">atau</p>
-                                                <button class="px-6 py-2.5 bg-teal-600 text-white rounded-xl font-bold text-xs shadow-md pointer-events-none" type="button">Pilih / Rekam Video</button>
-                                                <p class="text-[11px] text-slate-400 mt-4">Format: MP4, MOV, AVI (Maksimal 3 MB)</p>
-                                            </div>
-                                            <input accept="video/*" class="absolute inset-0 opacity-0 cursor-pointer" type="file" name="dataset_file" id="file-input-sentence" required onchange="handleFileSelectSentence(this)">
+                                        <div class="relative">
+                                            <select id="upload-subcategory" name="subcategory" x-model="activeSubcategory" @change="onSubcategoryChange()" :required="hasSubcategories" :disabled="!hasSubcategories" class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer">
+                                                <option value="">-- Pilih Subkategori --</option>
+                                                <template x-for="sub in subcategoryOptions" :key="sub">
+                                                    <option :value="sub" x-text="taxonomy[activeCategory].subcategories[sub].name"></option>
+                                                </template>
+                                            </select>
+                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
                                         </div>
                                     </div>
 
-                                    <div class="hidden bg-teal-50 border border-teal-200 rounded-2xl p-4 items-center gap-4 group" id="file-preview-sentence">
-                                        <div class="w-20 h-16 bg-slate-900 rounded-xl flex items-center justify-center text-white shrink-0">
-                                            <span class="material-symbols-outlined text-3xl">play_circle</span>
-                                        </div>
-                                        <div class="flex-1 min-w-0">
-                                            <h4 class="font-bold text-slate-900 text-sm truncate mb-1" id="file-name-sentence">sentence_video.mp4</h4>
-                                            <p class="text-xs text-slate-500" id="file-size-sentence">2.8 MB</p>
-                                        </div>
-                                        <button class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full transition" type="button" onclick="removeSelectedFileSentence()">
-                                            <span class="material-symbols-outlined">close</span>
-                                        </button>
-                                    </div>
-
-                                    <div class="space-y-3 pt-2">
-                                        <div class="flex items-start space-x-3 bg-teal-50/50 p-3.5 rounded-2xl border border-teal-100">
-                                            <input class="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer" id="confirm-guidelines-sentence" type="checkbox" required>
-                                            <label class="text-xs font-semibold text-slate-700 cursor-pointer" for="confirm-guidelines-sentence">Saya menyatakan peragaan kalimat SIBI dalam video sesuai dengan kalimat teks yang saya tulis.</label>
+                                    <!-- 3. Kelompok Kata Benda (Tampil hanya jika Subkategori === 'Kata Benda') -->
+                                    <div x-show="hasGroups" x-cloak>
+                                        <label for="upload-group" class="block text-xs font-bold text-indigo-800 uppercase tracking-wider mb-1.5">
+                                            3. Kelompok Kata Benda <span class="text-rose-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <select id="upload-group" name="word_group" x-model="activeGroup" @change="onGroupChange()" :required="hasGroups" :disabled="!hasGroups" class="w-full h-12 pl-4 pr-10 bg-white border border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer">
+                                                <option value="">-- Pilih Kelompok Kata Benda --</option>
+                                                <template x-for="grp in groupOptions" :key="grp">
+                                                    <option :value="grp" x-text="grp"></option>
+                                                </template>
+                                            </select>
+                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
                                         </div>
                                     </div>
 
-                                    <div class="flex items-center gap-4 pt-4 border-t border-slate-100">
-                                        <a href="{{ route('contributor.dashboard') }}" class="px-6 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
-                                            <span class="material-symbols-outlined text-sm">arrow_back</span>
-                                            Kembali ke Dashboard
-                                        </a>
-                                        <button class="flex-1 min-h-[44px] bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2" type="submit">
-                                            <span class="material-symbols-outlined text-sm">publish</span>
-                                            Kirim Dataset Kalimat
-                                        </button>
+                                    <!-- 4. Label SIBI -->
+                                    <div x-show="!isDynamic">
+                                        <label for="upload-label" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                            <span x-text="hasGroups ? '4. Label SIBI' : (hasSubcategories ? '3. Label SIBI' : '2. Label SIBI')"></span>
+                                            <span class="text-rose-500">*</span>
+                                        </label>
+                                        <div class="relative">
+                                            <select id="upload-label" :value="selectedNeedId" @change="onNeedChange($event.target.value)" :required="!isDynamic" :disabled="isDynamic || availableNeedOptions.length === 0" class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400">
+                                                <option value="">-- Pilih Label SIBI --</option>
+                                                <template x-for="item in availableNeedOptions" :key="item.id">
+                                                    <option :value="item.id" :selected="String(item.id) === String(selectedNeedId)" x-text="item.title + ' (' + item.current_count + ' Video Terkumpul)'"></option>
+                                                </template>
+                                            </select>
+                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-400 mt-1" x-show="availableNeedOptions.length === 0">
+                                            Pilih kategori<span x-show="hasSubcategories">, subkategori</span><span x-show="hasGroups">, dan kelompok</span> terlebih dahulu untuk memuat pilihan label.
+                                        </p>
                                     </div>
-                                </form>
-                            </div>
-                        </div>
+                                </div>
 
-                        <div class="lg:col-span-4">
-                            <x-video-guidelines />
-                        </div>
-                    </div>
-                </div>
+                                @include('pages.contributor.dataset.dynamic-fields')
 
-                <!-- E. SHORT STORY CATEGORY FORM (Contributor-Generated Metadata) -->
-                <div x-show="activeCategory === 'short_story'" class="space-y-6">
-                    <div class="bg-purple-50 border border-purple-200 rounded-3xl p-6 flex items-start gap-4">
-                        <div class="w-12 h-12 bg-purple-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-purple-600/20">
-                            <span class="material-symbols-outlined text-2xl">auto_stories</span>
-                        </div>
-                        <div class="space-y-1">
-                            <h3 class="text-base font-extrabold text-purple-900">Kategori E. Cerita Pendek (Short Story)</h3>
-                            <p class="text-xs text-purple-700 leading-relaxed">
-                                Kategori ini tidak menggunakan label predefined. Buat judul cerita pendek Anda sendiri, tuliskan label identifikasi cerita, masukkan naskah/transkrip lengkap cerita, dan unggah video peragaan isyarat SIBI.
-                            </p>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Deskripsi Tambahan (Opsional)</label>
+                                    <textarea name="description" x-model="descriptionText" class="w-full p-4 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none text-sm transition resize-none" placeholder="Tambahkan deskripsi singkat mengenai video peragaan..." rows="3"></textarea>
+                                </div>
+
+                                <!-- Upload Area Video -->
+                                <div class="relative group">
+                                    <div class="border-2 border-dashed border-slate-300 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 bg-slate-50/50 hover:bg-blue-50/50 hover:border-blue-600 transition cursor-pointer">
+                                        <div class="w-16 h-16 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-1 group-hover:scale-110 transition">
+                                            <span class="material-symbols-outlined text-4xl">cloud_upload</span>
+                                        </div>
+                                        <div class="text-center">
+                                            <p class="font-bold text-slate-800 text-base mb-1">Seret dan letakkan file video di sini</p>
+                                            <p class="text-xs text-slate-500 mb-4">atau</p>
+                                            <button class="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs shadow-md pointer-events-none" type="button">Pilih Video</button>
+                                            <p class="text-[11px] text-slate-400 mt-4">Format didukung: MP4, MOV, AVI (Maksimal 10 MB)</p>
+                                        </div>
+                                        <input accept="video/*" class="absolute inset-0 opacity-0 cursor-pointer" type="file" name="dataset_file" id="file-input-general" required onchange="handleFileSelectGeneral(this)">
+                                    </div>
+                                </div>
+
+                                <div class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-4 items-center gap-4 group" id="file-preview-general">
+                                    <div class="w-20 h-16 bg-slate-900 rounded-xl flex items-center justify-center text-white shrink-0">
+                                        <span class="material-symbols-outlined text-3xl">play_circle</span>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <h4 class="font-bold text-slate-900 text-sm truncate mb-1" id="file-name-general">video_sample.mp4</h4>
+                                        <p class="text-xs text-slate-500" id="file-size-general">2.4 MB</p>
+                                    </div>
+                                    <button class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full transition" type="button" onclick="removeSelectedFileGeneral()">
+                                        <span class="material-symbols-outlined">close</span>
+                                    </button>
+                                </div>
+
+                                <div class="space-y-3 pt-2">
+                                    <div class="flex items-start space-x-3 bg-blue-50/50 p-3.5 rounded-2xl border border-blue-100">
+                                        <input class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" id="confirm-guidelines-general" type="checkbox" required>
+                                        <label class="text-xs font-semibold text-slate-700 cursor-pointer" for="confirm-guidelines-general">Saya telah memastikan video mengikuti panduan perekaman SIBI.</label>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-4 pt-4 border-t border-slate-100">
+                                    <a href="{{ route('contributor.dashboard') }}" class="px-6 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
+                                        <span class="material-symbols-outlined text-sm">arrow_back</span>
+                                        Kembali ke Dashboard
+                                    </a>
+                                    <button :disabled="!activeCategory || (!isDynamic && !selectedNeedId)" class="disabled:opacity-50 disabled:cursor-not-allowed flex-1 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2" type="submit">
+                                        <span class="material-symbols-outlined text-sm">publish</span>
+                                        Unggah Dataset
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                        <div class="lg:col-span-8 space-y-6">
-                            <div class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm">
-                                <form action="{{ route('contributor.dataset.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6" id="uploadFormShortStory">
-                                    @csrf
-                                    <input type="hidden" name="category" value="short_story">
-                                    <input type="hidden" name="category_id" value="short_story">
-
-                                    <!-- 1. Short Story Title -->
-                                    <div class="space-y-2">
-                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            1. Judul Cerita Pendek (Short Story Title) <span class="text-rose-500">*</span>
-                                        </label>
-                                        <input type="text" name="title" x-model="storyTitle" required placeholder="Contoh: Pengalaman Pertama di Kampus" class="w-full h-12 px-4 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-purple-600 focus:border-purple-600 text-slate-800 font-semibold text-sm transition shadow-xs">
-                                        <p class="text-[11px] text-slate-400">Buat judul cerita pendek karya Anda sendiri.</p>
-                                    </div>
-
-                                    <!-- 2. Short Story Label -->
-                                    <div class="space-y-2">
-                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            2. Label / Identifikasi Cerita (Short Story Label) <span class="text-rose-500">*</span>
-                                        </label>
-                                        <input type="text" name="sign_label" x-model="storyLabel" required placeholder="Contoh: pengalaman-kampus atau kegiatan-harian" class="w-full h-12 px-4 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-purple-600 focus:border-purple-600 text-slate-800 font-semibold text-sm transition shadow-xs">
-                                        <p class="text-[11px] text-slate-400">Label singkat sebagai pengelompokan tema cerita pendek Anda.</p>
-                                    </div>
-
-                                    <!-- 3. Short Story Content / Transcript -->
-                                    <div class="space-y-2">
-                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            3. Naskah / Transkrip Cerita Pendek (Story Content / Transcript) <span class="text-rose-500">*</span>
-                                        </label>
-                                        <textarea name="story_content" x-model="storyContent" required rows="6" placeholder="Tuliskan naskah atau isi cerita lengkap dalam Bahasa Indonesia yang Anda peragakan di dalam video..." class="w-full p-4 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-purple-600 focus:border-purple-600 outline-none text-sm transition resize-none"></textarea>
-                                        <p class="text-[11px] text-slate-400">Transkrip teks cerita pendek ini akan menjadi acuan peragaan isyarat SIBI video Anda.</p>
-                                    </div>
-
-                                    <!-- 4. Video Upload -->
-                                    <div class="space-y-2">
-                                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            4. Video Peragaan SIBI Cerita Pendek (Maksimal 3 MB) <span class="text-rose-500">*</span>
-                                        </label>
-                                        <div class="border-2 border-dashed border-slate-300 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 bg-slate-50/50 hover:bg-purple-50/50 hover:border-purple-600 transition cursor-pointer relative group">
-                                            <div class="w-16 h-16 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mb-1 group-hover:scale-110 transition">
-                                                <span class="material-symbols-outlined text-4xl">video_call</span>
-                                            </div>
-                                            <div class="text-center">
-                                                <p class="font-bold text-slate-800 text-base mb-1">Seret dan letakkan video cerita pendek di sini</p>
-                                                <p class="text-xs text-slate-500 mb-4">atau</p>
-                                                <button class="px-6 py-2.5 bg-purple-600 text-white rounded-xl font-bold text-xs shadow-md pointer-events-none" type="button">Pilih / Rekam Video</button>
-                                                <p class="text-[11px] text-slate-400 mt-4">Format: MP4, MOV, AVI (Maksimal 3 MB)</p>
-                                            </div>
-                                            <input accept="video/*" class="absolute inset-0 opacity-0 cursor-pointer" type="file" name="dataset_file" id="file-input-story" required onchange="handleFileSelectStory(this)">
-                                        </div>
-                                    </div>
-
-                                    <div class="hidden bg-purple-50 border border-purple-200 rounded-2xl p-4 items-center gap-4 group" id="file-preview-story">
-                                        <div class="w-20 h-16 bg-slate-900 rounded-xl flex items-center justify-center text-white shrink-0">
-                                            <span class="material-symbols-outlined text-3xl">play_circle</span>
-                                        </div>
-                                        <div class="flex-1 min-w-0">
-                                            <h4 class="font-bold text-slate-900 text-sm truncate mb-1" id="file-name-story">short_story_video.mp4</h4>
-                                            <p class="text-xs text-slate-500" id="file-size-story">2.8 MB</p>
-                                        </div>
-                                        <button class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-full transition" type="button" onclick="removeSelectedFileStory()">
-                                            <span class="material-symbols-outlined">close</span>
-                                        </button>
-                                    </div>
-
-                                    <div class="space-y-3 pt-2">
-                                        <div class="flex items-start space-x-3 bg-purple-50/50 p-3.5 rounded-2xl border border-purple-100">
-                                            <input class="mt-0.5 h-4 w-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer" id="confirm-guidelines-story" type="checkbox" required>
-                                            <label class="text-xs font-semibold text-slate-700 cursor-pointer" for="confirm-guidelines-story">Saya menyatakan naskah cerita pendek dan video peragaan SIBI yang diunggah adalah karya milik sendiri.</label>
-                                        </div>
-                                    </div>
-
-                                    <div class="flex items-center gap-4 pt-4 border-t border-slate-100">
-                                        <a href="{{ route('contributor.dashboard') }}" class="px-6 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
-                                            <span class="material-symbols-outlined text-sm">arrow_back</span>
-                                            Kembali ke Dashboard
-                                        </a>
-                                        <button class="flex-1 min-h-[44px] bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2" type="submit">
-                                            <span class="material-symbols-outlined text-sm">publish</span>
-                                            Kirim Dataset Cerita Pendek
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-
-                        <div class="lg:col-span-4">
-                            <x-video-guidelines />
-                        </div>
+                    <div class="lg:col-span-4">
+                        <x-video-guidelines />
                     </div>
                 </div>
             </div>
@@ -658,40 +484,6 @@
             if (input) input.value = '';
             document.getElementById('file-preview-general').classList.add('hidden');
             document.getElementById('file-preview-general').classList.remove('flex');
-        }
-
-        function handleFileSelectSentence(input) {
-            if (input.files && input.files[0]) {
-                const file = input.files[0];
-                document.getElementById('file-name-sentence').innerText = file.name;
-                document.getElementById('file-size-sentence').innerText = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
-                document.getElementById('file-preview-sentence').classList.remove('hidden');
-                document.getElementById('file-preview-sentence').classList.add('flex');
-            }
-        }
-
-        function removeSelectedFileSentence() {
-            const input = document.getElementById('file-input-sentence');
-            if (input) input.value = '';
-            document.getElementById('file-preview-sentence').classList.add('hidden');
-            document.getElementById('file-preview-sentence').classList.remove('flex');
-        }
-
-        function handleFileSelectStory(input) {
-            if (input.files && input.files[0]) {
-                const file = input.files[0];
-                document.getElementById('file-name-story').innerText = file.name;
-                document.getElementById('file-size-story').innerText = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
-                document.getElementById('file-preview-story').classList.remove('hidden');
-                document.getElementById('file-preview-story').classList.add('flex');
-            }
-        }
-
-        function removeSelectedFileStory() {
-            const input = document.getElementById('file-input-story');
-            if (input) input.value = '';
-            document.getElementById('file-preview-story').classList.add('hidden');
-            document.getElementById('file-preview-story').classList.remove('flex');
         }
     </script>
 </x-app-layout>

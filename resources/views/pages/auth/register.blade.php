@@ -4,6 +4,11 @@
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Registrasi Kontributor - SIBI Dataset Platform</title>
+
+    <!-- Favicon Logo SIBI Dataset Platform -->
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2"/>
+    <link rel="shortcut icon" href="{{ asset('favicon.png') }}?v=2"/>
+    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}?v=2"/>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <!-- Cloudflare Turnstile Script -->
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>

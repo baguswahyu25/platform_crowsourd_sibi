@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ContributorController;
 use App\Http\Controllers\DatasetController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RepositoryController;
 use App\Http\Controllers\ValidatorController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,10 +15,31 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-// Public & Landing Route
+// Public & Landing Routes (No Auth Required)
 Route::get('/', function () {
-    return view('pages.landing');
+    try {
+        $activeContributors = \App\Models\User::where('role', \App\Enums\UserRole::CONTRIBUTOR->value)->where('is_active', true)->count();
+        $activeValidators = \App\Models\User::where('role', \App\Enums\UserRole::VALIDATOR->value)->where('is_active', true)->count();
+        $totalDatasets = \App\Models\Dataset::count();
+        $validatedDatasets = \App\Models\Dataset::where('status', \App\Enums\DatasetStatus::VALIDATED->value)->count();
+    } catch (\Throwable $e) {
+        $activeContributors = 0;
+        $activeValidators = 0;
+        $totalDatasets = 0;
+        $validatedDatasets = 0;
+    }
+
+    return view('pages.landing', compact(
+        'activeContributors',
+        'activeValidators',
+        'totalDatasets',
+        'validatedDatasets'
+    ));
 })->name('landing');
+
+Route::get('/repository', [RepositoryController::class, 'index'])->name('repository.index');
+Route::get('/repository/{id}', [RepositoryController::class, 'show'])->name('repository.show');
+Route::get('/repository/{id}/download', [RepositoryController::class, 'download'])->name('repository.download');
 
 // Guest & Authentication Routes
 Route::controller(AuthController::class)->name('auth.')->group(function () {
@@ -76,6 +98,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/pengguna', [AdminController::class, 'pengguna'])->name('pengguna.index');
     Route::get('/laporan', [AdminController::class, 'laporan'])->name('laporan.index');
+    Route::get('/repository', [AdminController::class, 'repository'])->name('repository.index');
+    Route::delete('/repository/{id}', [AdminController::class, 'destroyRepositoryDataset'])->name('repository.destroy');
 });
 
 // Dataset & General Profile Routes

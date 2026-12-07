@@ -6,6 +6,7 @@ use App\Models\Dataset;
 use App\Services\DatasetService;
 use App\Services\ValidationService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ValidatorController extends Controller
@@ -57,9 +58,11 @@ class ValidatorController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $validatorId = auth()->id() ?? 1;
-
-        $this->validationService->validateDataset($id, $validatorId, $request->status, $request->notes);
+        try {
+            $this->validationService->validateDataset($id, $request->user()->id, $request->status, $request->notes);
+        } catch (ValidationException $e) {
+            return back()->withInput()->with('error', $e->validator->errors()->first());
+        }
 
         $msg = ($request->status === 'validated')
             ? 'Dataset berhasil divalidasi oleh Pakar SIBI dan masuk ke Repository Dataset.'

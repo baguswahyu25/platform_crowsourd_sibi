@@ -1,4 +1,4 @@
-<x-app-layout title="Pemeriksaan AI - SIBI Dataset Platform" role="contributor">
+<x-app-layout title="Pemeriksaan Kualitas Video - SIBI Dataset Platform" role="contributor">
     @php
         $d = $failedDataset ?? [];
         $bPassed = ($d['brightness_status'] ?? 'Normal') === 'Normal';
@@ -60,23 +60,23 @@
                     <div class="absolute inset-0 rounded-full border-4 border-blue-100"></div>
                     <div class="absolute inset-2 rounded-full border-2 border-blue-500 border-dashed animate-[spin_10s_linear_infinite]"></div>
                     <div class="relative bg-blue-600 text-white w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-600/30 overflow-hidden">
-                        <span class="material-symbols-outlined text-3xl z-10">smart_toy</span>
+                        <span class="material-symbols-outlined text-3xl z-10">videocam</span>
                         <div class="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-transparent to-white/40 animate-[scanline_2s_linear_infinite] z-20 pointer-events-none"></div>
                     </div>
                 </div>
 
                 <!-- Typography -->
                 <div class="space-y-2">
-                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">Video sedang diperiksa AI</h1>
+                    <h1 class="text-2xl font-black text-slate-900 tracking-tight">Pemeriksaan Kualitas Teknis Video</h1>
                     <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-                        Harap tunggu. Sistem AI (OpenCV) sedang memproses 5 parameter kualitas video secara otomatis.
+                        Harap tunggu. Sistem Computer Vision (OpenCV) sedang memproses 5 parameter kualitas teknis video secara otomatis.
                     </p>
                 </div>
 
                 <!-- Synchronized Top Progress Bar -->
                 <div class="w-full max-w-md mx-auto space-y-2">
                     <div class="flex justify-between items-center text-xs font-bold">
-                        <span class="text-slate-500 uppercase tracking-wider">Progres Pemindaian AI</span>
+                        <span class="text-slate-500 uppercase tracking-wider">Progres Pemindaian Kualitas</span>
                         <span class="text-blue-600 transition-all duration-300" x-text="progress + '%'">0%</span>
                     </div>
                     <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200">

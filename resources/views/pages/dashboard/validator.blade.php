@@ -4,7 +4,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Dashboard Validator SIBI</h1>
-                <p class="text-xs text-slate-500 mt-1">Tinjau, validasi, dan berikan catatan evaluasi untuk dataset gesture isyarat SIBI yang masuk.</p>
+                <p class="text-xs text-slate-500">Tinjau, validasi, dan berikan catatan evaluasi terhadap dataset video Bahasa Isyarat Indonesia (SIBI) yang masuk.</p>
             </div>
             <x-button variant="primary" icon="play_arrow" href="{{ route('validator.antrean') }}">Mulai Validasi Antrean ({{ $pendingDatasets->count() }})</x-button>
         </div>
@@ -21,7 +21,7 @@
         <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
             <div class="flex items-center justify-between">
                 <div>
-                    <h2 class="text-base font-bold text-slate-900">Antrean Validasi Terbaru (Lulus AI)</h2>
+                    <h2 class="text-base font-bold text-slate-900">Antrean Validasi Terbaru (Lolos Validasi Awal)</h2>
                     <p class="text-xs text-slate-500">Klik 'Tinjau Sample' untuk menganalisis video asli kontributor.</p>
                 </div>
                 <a href="{{ route('validator.antrean') }}" class="text-xs font-bold text-blue-600 hover:underline">Lihat Semua Antrean &rarr;</a>
@@ -51,7 +51,7 @@
                                 <span class="font-bold block">{{ $dataset->user->name ?? 'Kontributor SIBI' }}</span>
                                 <span class="text-[11px] text-slate-400">{{ $dataset->contributor_code ?? ('ID: ' . $dataset->user_id) }}</span>
                             </td>
-                            <td class="px-5 py-4 text-slate-700 font-medium">{{ $dataset->category }}</td>
+                            <td class="px-5 py-4 text-slate-700 font-medium">{{ $dataset->category_display }}</td>
                             <td class="px-5 py-4 text-slate-500">{{ $dataset->created_at->format('d M Y, H:i') }}</td>
                             <td class="px-5 py-4 text-right">
                                 <a href="{{ route('validator.detail', $dataset->id) }}" class="inline-flex items-center px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition min-h-[44px]">

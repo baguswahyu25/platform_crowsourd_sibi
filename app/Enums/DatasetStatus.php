@@ -13,10 +13,10 @@ enum DatasetStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::PENDING => 'Menunggu Validasi AI',
-            self::FAILED => 'Gagal Validasi AI',
+            self::PENDING => 'Menunggu Validasi Awal',
+            self::FAILED => 'Gagal Validasi Awal',
             self::WAITING_EXPERT_VALIDATION => 'Menunggu Validasi Pakar',
-            self::VALIDATED => 'Tervalidasi Pakar',
+            self::VALIDATED => 'Dataset Tervalidasi',
             self::REJECTED => 'Ditolak Pakar',
         };
     }

@@ -20,7 +20,7 @@ class DatasetRepository implements DatasetRepositoryInterface
 
     public function getByUserId(int $userId): Collection
     {
-        return Dataset::where('user_id', $userId)->latest()->get();
+        return Dataset::where('user_id', $userId)->with(['datasetNeed', 'validation'])->latest()->get();
     }
 
     public function getPendingValidation(): Collection

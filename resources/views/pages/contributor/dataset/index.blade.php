@@ -56,7 +56,7 @@
                                 <span class="block text-[11px] text-slate-500 font-normal">Label: "{{ $dataset->sign_label }}"</span>
                             </div>
 
-                            @if(($dataset->category ?? '') === 'Short Story' || !empty($dataset->story_content))
+                            @if($dataset->taxonomy_category_id === 'short_story' || !empty($dataset->story_content))
                                 <div class="bg-purple-50 p-2.5 rounded-xl border border-purple-100 text-[11px] text-purple-900 font-normal italic">
                                     <strong>Naskah:</strong> "{{ Str::limit($dataset->story_content ?? $dataset->description, 100) }}"
                                 </div>
@@ -69,8 +69,8 @@
                             @endif
                         </td>
                         <td class="px-5 py-4 font-medium">
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold {{ ($dataset->category ?? '') === 'Short Story' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700' }}">
-                                {{ $dataset->category }}
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold {{ $dataset->taxonomy_category_id === 'short_story' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700' }}">
+                                {{ $dataset->category_display }}
                             </span>
                         </td>
                         <td class="px-5 py-4 text-slate-500">{{ number_format($dataset->file_size / (1024*1024), 1) }} MB</td>
@@ -81,9 +81,11 @@
                             @elseif(($dataset->status->value ?? 'pending') === 'rejected')
                                 <x-badge type="rejected" label="Ditolak Pakar" />
                             @elseif(($dataset->status->value ?? 'pending') === 'failed')
-                                <x-badge type="rejected" label="Gagal Validasi AI" />
-                            @else
+                                <x-badge type="rejected" label="Gagal Validasi Awal" />
+                            @elseif(($dataset->status->value ?? 'pending') === 'waiting_expert_validation')
                                 <x-badge type="pending" label="Menunggu Validasi Pakar" />
+                            @else
+                                <x-badge type="info" label="Menunggu Validasi Awal" />
                             @endif
                         </td>
                         <td class="px-5 py-4 text-right">

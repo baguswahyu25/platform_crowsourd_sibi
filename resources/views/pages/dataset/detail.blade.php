@@ -5,15 +5,25 @@
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-6">
                 <div>
-                    <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">Kategori: {{ $dataset->category ?? 'Abjad' }}</span>
+                    <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">
+                        Kategori: {{ $dataset->category_display ?? 'Alfabet' }}
+                        @if(!empty($dataset->subcategory_display)) • {{ $dataset->subcategory_display }} @endif
+                        @if(!empty($dataset->group_name)) • {{ $dataset->group_name }} @endif
+                    </span>
                     <h1 class="text-2xl font-black text-slate-900 mt-1">{{ $dataset->title }}</h1>
                     <p class="text-xs text-slate-400 mt-1">Label SIBI: <code class="bg-slate-100 px-2 py-0.5 rounded font-mono font-bold text-slate-700">{{ $dataset->sign_label }}</code></p>
                 </div>
                 <div>
-                    @if(($dataset->status->value ?? 'pending') === 'validated')
-                        <x-badge type="validated" label="Disetujui / Valid" />
+                    @if(($dataset->status->value ?? $dataset->status) === 'validated')
+                        <x-badge type="validated" label="Dataset Tervalidasi" />
+                    @elseif(($dataset->status->value ?? $dataset->status) === 'waiting_expert_validation')
+                        <x-badge type="pending" label="Menunggu Validasi Pakar" />
+                    @elseif(($dataset->status->value ?? $dataset->status) === 'pending')
+                        <x-badge type="info" label="Menunggu Validasi Awal" />
+                    @elseif(($dataset->status->value ?? $dataset->status) === 'failed')
+                        <x-badge type="inactive" label="Gagal Validasi Awal" />
                     @else
-                        <x-badge type="pending" label="Menunggu Validasi" />
+                        <x-badge type="inactive" label="Ditolak Pakar" />
                     @endif
                 </div>
             </div>
@@ -39,7 +49,7 @@
                 <div class="bg-purple-50 p-5 rounded-2xl border border-purple-200 space-y-2">
                     <div class="flex items-center gap-2 text-purple-900 font-extrabold text-xs">
                         <span class="material-symbols-outlined text-base text-purple-700">auto_stories</span>
-                        <span>Naskah / Transkrip Cerita Pendek:</span>
+                        <span>{{ $dataset->taxonomy_category_id === 'sentence' ? 'Teks Kalimat' : 'Naskah / Transkrip Cerpen' }}</span>
                     </div>
                     <p class="text-xs text-purple-900 leading-relaxed italic bg-white p-3.5 rounded-xl border border-purple-100">
                         "{{ $dataset->story_content }}"

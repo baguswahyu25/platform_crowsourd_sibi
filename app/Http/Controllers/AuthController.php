@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AuthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -31,49 +32,44 @@ class AuthController extends Controller
     protected function verifyTurnstile(Request $request): bool
     {
         $token = $request->input('cf-turnstile-response');
+        $siteKey = config('services.turnstile.site_key');
+        $secret = config('services.turnstile.secret_key');
 
-        if (empty($token)) {
-            if (app()->environment('local')) {
-                return true;
-            }
+        if (!is_string($token) || trim($token) === '' || strlen($token) > 2048
+            || !is_string($secret) || trim($secret) === ''
+            || !is_string($siteKey) || trim($siteKey) === '') {
             return false;
         }
 
-        if ($token === '1x00000000000000000000AA') {
-            return true;
+        $siteKey = trim($siteKey);
+        $secret = trim($secret);
+
+        // The documented Cloudflare test keys and their dummy tokens are local-only.
+        if (!app()->environment('local')
+            && (preg_match('/^[123]x0{20,}(?:AA|AB|BB|FF)$/D', $siteKey)
+                || preg_match('/^[123]x0{20,}(?:AA|AB|BB|FF)$/D', $secret)
+                || preg_match('/^[123]x0{20,}(?:AA|AB|BB|FF)$/D', $token)
+                || str_contains($token, '.DUMMY.TOKEN.'))) {
+            return false;
         }
 
         try {
-            $secret = config('services.turnstile.secret_key');
+            $response = Http::asForm()->withoutRedirecting()->connectTimeout(2)->timeout(5)
+                ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                    'secret' => $secret,
+                    'response' => $token,
+                    'remoteip' => $request->ip(),
+                ]);
 
-            if (empty($secret)) {
-                if (app()->environment('local')) {
-                    return true;
-                }
-                Log::warning('Turnstile secret_key belum dikonfigurasi pada config/services.php atau .env');
+            if (!$response->successful() || $response->json('success') !== true) {
                 return false;
             }
 
-            $response = Http::asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
-                'secret' => $secret,
-                'response' => $token,
-                'remoteip' => $request->ip(),
-            ]);
+            // Reject close replays even before redemption propagates through Siteverify.
+            return Cache::add('turnstile:used:'.hash('sha256', $token), true, 300);
+        } catch (\Throwable) {
+            Log::warning('Turnstile verification unavailable.');
 
-            if ($response->successful() && $response->json('success') === true) {
-                return true;
-            }
-
-            if (app()->environment('local')) {
-                return true;
-            }
-
-            return false;
-        } catch (\Throwable $e) {
-            Log::error('Cloudflare Turnstile siteverify verification exception: ' . $e->getMessage());
-            if (app()->environment('local')) {
-                return true;
-            }
             return false;
         }
     }
@@ -90,14 +86,14 @@ class AuthController extends Controller
 
         // 1. Periksa Rate Limit Login (Maksimal 5 percobaan gagal dalam 1 menit)
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            return redirect()->back()->withInput()->withErrors([
+            return redirect()->back()->withInput($request->only('email', 'name'))->withErrors([
                 'email' => 'Terlalu banyak percobaan login. Silakan coba kembali dalam 1 menit.',
             ]);
         }
 
         // 2. Validasi Backend Cloudflare Turnstile untuk Login
         if (!$this->verifyTurnstile($request)) {
-            return redirect()->back()->withInput()->withErrors([
+            return redirect()->back()->withInput($request->only('email', 'name'))->withErrors([
                 'turnstile' => 'Silakan selesaikan verifikasi keamanan terlebih dahulu.',
             ]);
         }
@@ -154,14 +150,14 @@ class AuthController extends Controller
 
         // 1. Periksa Rate Limit Registrasi (Maksimal 3 request registrasi dalam 1 menit)
         if (RateLimiter::tooManyAttempts($regThrottleKey, 3)) {
-            return redirect()->back()->withInput()->withErrors([
+            return redirect()->back()->withInput($request->only('email', 'name'))->withErrors([
                 'email' => 'Terlalu banyak percobaan pendaftaran. Silakan coba kembali dalam 1 menit.',
             ]);
         }
 
         // 2. Validasi Backend Cloudflare Turnstile untuk Registrasi
         if (!$this->verifyTurnstile($request)) {
-            return redirect()->back()->withInput()->withErrors([
+            return redirect()->back()->withInput($request->only('email', 'name'))->withErrors([
                 'turnstile' => 'Verifikasi keamanan gagal. Silakan lakukan verifikasi ulang.',
             ]);
         }
@@ -169,7 +165,7 @@ class AuthController extends Controller
         // 3. Catat percobaan request pendaftaran pada RateLimiter
         RateLimiter::hit($regThrottleKey, 60);
 
-        $validated = $request->validated();
+        $validated = $request->safe()->except(['cf-turnstile-response']);
         $validated['role'] = 'contributor'; // Pendaftaran publik khusus Kontributor
 
         $user = $this->authService->register($validated);
@@ -221,15 +217,15 @@ class AuthController extends Controller
             'otp.size' => 'Kode OTP harus terdiri dari 6 digit angka.',
         ]);
 
-        $success = $this->authService->verifyOtp($user, $request->input('otp'));
+        $result = $this->authService->verifyOtp($user, $request->input('otp'));
 
-        if ($success) {
+        if ($result['success']) {
             // Setelah verifikasi OTP berhasil, alihkan ke halaman Login
-            return redirect()->route('auth.login')->with('status', 'Verifikasi email berhasil! Silakan masuk (login) terlebih dahulu menggunakan email dan kata sandi Anda.');
+            return redirect()->route('auth.login')->with('status', $result['message']);
         }
 
         return redirect()->back()->withErrors([
-            'otp' => 'Kode OTP tidak valid atau telah kedaluwarsa. Silakan periksa kembali.',
+            'otp' => $result['message'],
         ]);
     }
 

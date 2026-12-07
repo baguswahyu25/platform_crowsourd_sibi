@@ -4,6 +4,11 @@
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Verifikasi Email - SIBI Dataset Platform</title>
+
+    <!-- Favicon Logo SIBI Dataset Platform -->
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2"/>
+    <link rel="shortcut icon" href="{{ asset('favicon.png') }}?v=2"/>
+    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}?v=2"/>
     <!-- Material Symbols -->
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <!-- Google Fonts -->

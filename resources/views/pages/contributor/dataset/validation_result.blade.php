@@ -1,4 +1,4 @@
-<x-app-layout title="Hasil Validasi AI - SIBI Dataset Platform" role="contributor">
+<x-app-layout title="Hasil Validasi Awal - SIBI Dataset Platform" role="contributor">
     <div class="max-w-4xl mx-auto space-y-8 py-6">
         @php
             $isPassed = ($dataset->auto_validation_status === 'passed' || $dataset->status->value === 'waiting_expert_validation');
@@ -16,7 +16,7 @@
                     </div>
                     <h1 class="text-2xl sm:text-3xl font-black tracking-tight">✓ VALIDASI AWAL BERHASIL</h1>
                     <p class="text-xs sm:text-sm text-emerald-100 max-w-md mx-auto">
-                        Video peragaan bahasa isyarat SIBI Anda telah lolos analisis AI otomatis (OpenCV) dan memenuhi 4 kriteria kualitas.
+                        Video peragaan bahasa isyarat SIBI Anda telah lolos analisis kualitas teknis Computer Vision (OpenCV) dan memenuhi kriteria kualitas.
                     </p>
                 </div>
 
@@ -26,10 +26,10 @@
                         <div>
                             <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Judul Berkas Dataset</span>
                             <h2 class="text-base font-extrabold text-slate-900">{{ $dataset->title }}</h2>
-                            <p class="text-xs text-slate-500">Label: "{{ $dataset->sign_label }}" • Kategori: {{ $dataset->category }}</p>
+                            <p class="text-xs text-slate-500">Label: "{{ $dataset->sign_label }}" • Kategori: {{ $dataset->category_display }}</p>
                         </div>
                         <span class="px-3 py-1 bg-emerald-100 text-emerald-800 font-extrabold text-xs rounded-full border border-emerald-200">
-                            AI Check Passed
+                            Validasi Awal Lolos
                         </span>
                     </div>
 
@@ -81,7 +81,7 @@
                         <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">Status Alur Selanjutnya:</span>
                         <h3 class="text-base font-black text-blue-900 uppercase">MENUNGGU VALIDASI PAKAR SIBI</h3>
                         <p class="text-xs text-blue-800 leading-relaxed">
-                            Video telah memenuhi 4 kriteria analisis AI otomatis dan saat ini telah berada dalam antrean peninjauan oleh Validator/Pakar SIBI. Anda tidak perlu melakukan tindakan lebih lanjut.
+                            Video telah memenuhi kriteria analisis Computer Vision (OpenCV) dan saat ini telah berada dalam antrean peninjauan oleh Validator/Pakar SIBI. Anda tidak perlu melakukan tindakan lebih lanjut.
                         </p>
                     </div>
 
@@ -110,7 +110,7 @@
                     </div>
                     <h1 class="text-2xl sm:text-3xl font-black tracking-tight">✕ VALIDASI BELUM BERHASIL</h1>
                     <p class="text-xs sm:text-sm text-rose-100 max-w-md mx-auto">
-                        Video belum memenuhi salah satu atau beberapa kriteria analisis AI otomatis (OpenCV). Silakan lakukan perekaman ulang.
+                        Video belum memenuhi salah satu atau beberapa kriteria analisis kualitas teknis Computer Vision (OpenCV). Silakan lakukan perekaman ulang.
                     </p>
                 </div>
 
@@ -120,10 +120,10 @@
                         <div>
                             <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Judul Berkas Dataset</span>
                             <h2 class="text-base font-extrabold text-slate-900">{{ $dataset->title }}</h2>
-                            <p class="text-xs text-slate-500">Label: "{{ $dataset->sign_label }}" • Kategori: {{ $dataset->category }}</p>
+                            <p class="text-xs text-slate-500">Label: "{{ $dataset->sign_label }}" • Kategori: {{ $dataset->category_display }}</p>
                         </div>
                         <span class="px-3 py-1 bg-rose-100 text-rose-800 font-extrabold text-xs rounded-full border border-rose-200">
-                            AI Check Failed
+                            Validasi Awal Belum Lolos
                         </span>
                     </div>
 

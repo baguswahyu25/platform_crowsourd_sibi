@@ -57,27 +57,54 @@ class AuthService
         return $user;
     }
 
-    public function verifyOtp(User $user, string $otp): bool
+    public function verifyOtp(User $user, string $otp): array
     {
         $submittedOtp = trim($otp);
 
-        if ($user->otp_code && $user->otp_code === $submittedOtp) {
-            if ($user->otp_expires_at && $user->otp_expires_at->isFuture()) {
-                $user->forceFill([
-                    'email_verified_at' => now(),
-                    'otp_code' => null,
-                    'otp_expires_at' => null,
-                ])->save();
-
-                // Pastikan user tidak terautentikasi dan hapus sesi verifikasi
-                Auth::logout();
-                session()->forget(['verify_user_id', 'verify_email']);
-
-                return true;
-            }
+        if (!$user->otp_code || !$user->otp_expires_at) {
+            return [
+                'success' => false,
+                'message' => 'Kode OTP tidak ditemukan atau telah kedaluwarsa. Silakan minta kode OTP baru.',
+            ];
         }
 
-        return false;
+        // Periksa apakah waktu OTP sudah kedaluwarsa
+        if (now()->greaterThan($user->otp_expires_at)) {
+            // Invalidasi / bersihkan OTP yang sudah expired secara langsung di database
+            $user->forceFill([
+                'otp_code' => null,
+                'otp_expires_at' => null,
+            ])->save();
+
+            return [
+                'success' => false,
+                'message' => 'Kode OTP telah kedaluwarsa. Silakan minta kode OTP baru.',
+            ];
+        }
+
+        // Periksa kesesuaian kode OTP
+        if ($user->otp_code !== $submittedOtp) {
+            return [
+                'success' => false,
+                'message' => 'Kode OTP yang Anda masukkan salah. Silakan periksa kembali.',
+            ];
+        }
+
+        // Verifikasi OTP Berhasil
+        $user->forceFill([
+            'email_verified_at' => now(),
+            'otp_code' => null,
+            'otp_expires_at' => null,
+        ])->save();
+
+        // Pastikan user tidak terautentikasi dan hapus sesi verifikasi
+        Auth::logout();
+        session()->forget(['verify_user_id', 'verify_email']);
+
+        return [
+            'success' => true,
+            'message' => 'Verifikasi email berhasil! Silakan masuk (login) terlebih dahulu menggunakan email dan kata sandi Anda.',
+        ];
     }
 
     public function resendOtp(User $user): string

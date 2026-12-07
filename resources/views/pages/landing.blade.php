@@ -4,6 +4,11 @@
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>SIBI Dataset Platform - Bangun Dataset Bahasa Isyarat Indonesia</title>
+
+    <!-- Favicon Logo SIBI Dataset Platform -->
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2"/>
+    <link rel="shortcut icon" href="{{ asset('favicon.png') }}?v=2"/>
+    <link rel="apple-touch-icon" href="{{ asset('favicon.png') }}?v=2"/>
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
@@ -136,6 +141,12 @@
     </script>
 </head>
 <body class="antialiased text-on-surface selection:bg-primary-container selection:text-on-primary-container">
+@php
+    $activeContributors = $activeContributors ?? 0;
+    $activeValidators = $activeValidators ?? 0;
+    $totalDatasets = $totalDatasets ?? 0;
+    $validatedDatasets = $validatedDatasets ?? 0;
+@endphp
 <!-- Navbar -->
 <nav class="fixed top-0 w-full z-50 bg-surface/80 dark:bg-surface/80 backdrop-blur-lg border-b border-outline-variant/30 transition-all duration-300">
 <div class="flex justify-between items-center h-16 px-gutter max-w-container-max mx-auto">
@@ -149,6 +160,7 @@
 <a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors duration-200" href="#fitur">Fitur</a>
 <a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors duration-200" href="#alur">Alur Sistem</a>
 <a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors duration-200" href="#faq">FAQ</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors duration-200" href="{{ route('repository.index') }}">Repository Dataset</a>
 </div>
 <div class="flex items-center gap-md">
 <a href="{{ route('auth.login') }}" class="font-label-md text-label-md px-md py-xs rounded-lg border border-outline hover:bg-surface-container transition-colors active:scale-95 inline-flex items-center justify-center min-h-[44px]">Masuk</a>
@@ -163,7 +175,7 @@
 <div class="max-w-container-max mx-auto px-gutter grid grid-cols-1 lg:grid-cols-2 gap-xl items-center">
 <div class="space-y-xl" data-aos="fade-up">
 <div class="flex flex-wrap gap-xs">
-<span class="px-md py-1 rounded-full bg-primary-container/10 text-primary font-label-sm text-label-sm border border-primary/20">Berbasis AI</span>
+<span class="px-md py-1 rounded-full bg-primary-container/10 text-primary font-label-sm text-label-sm border border-primary/20">Berbasis Computer Vision</span>
 <span class="px-md py-1 rounded-full bg-secondary-container/10 text-secondary font-label-sm text-label-sm border border-secondary/20">Validasi Berlapis</span>
 <span class="px-md py-1 rounded-full bg-tertiary-container/10 text-tertiary font-label-sm text-label-sm border border-tertiary/20">Crowdsourcing</span>
 </div>
@@ -172,7 +184,7 @@
 <span class="text-primary">Bahasa Isyarat Indonesia</span> Bersama
                     </h1>
 <p class="font-body-lg text-body-lg text-on-surface-variant max-w-xl">
-                        Platform crowdsourcing berbasis web untuk mengumpulkan video Bahasa Isyarat Indonesia (SIBI) secara kolaboratif guna mendukung riset dan pengembangan teknologi AI yang inklusif.
+                        Platform crowdsourcing berbasis web untuk mengumpulkan video Bahasa Isyarat Indonesia (SIBI) secara kolaboratif melalui mekanisme validasi berlapis guna mendukung penelitian dan pengembangan teknologi bahasa isyarat.
                     </p>
 <div class="flex flex-wrap gap-md">
 <a href="{{ route('auth.register') }}" class="px-xl py-4 rounded-xl bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-all shadow-md active:scale-95 inline-flex items-center justify-center min-h-[44px]">Mulai Berkontribusi</a>
@@ -190,7 +202,7 @@
 </div>
 <div>
 <p class="font-label-sm text-label-sm text-on-surface-variant">Total Video</p>
-<p class="font-title-lg text-title-lg font-bold">1.250+</p>
+<p class="font-title-lg text-title-lg font-bold">{{ number_format($totalDatasets, 0, ',', '.') }}</p>
 </div>
 </div>
 </div>
@@ -201,7 +213,7 @@
 </div>
 <div>
 <p class="font-label-sm text-label-sm text-on-surface-variant">Video Valid</p>
-<p class="font-title-lg text-title-lg font-bold">95%</p>
+<p class="font-title-lg text-title-lg font-bold">{{ number_format($validatedDatasets, 0, ',', '.') }}</p>
 </div>
 </div>
 </div>
@@ -212,7 +224,7 @@
 </div>
 <div>
 <p class="font-label-sm text-label-sm text-on-surface-variant">Kontributor</p>
-<p class="font-title-lg text-title-lg font-bold">325</p>
+<p class="font-title-lg text-title-lg font-bold">{{ number_format($activeContributors, 0, ',', '.') }}</p>
 </div>
 </div>
 </div>
@@ -226,19 +238,19 @@
 <div class="max-w-container-max mx-auto px-gutter">
 <div class="grid grid-cols-2 md:grid-cols-4 gap-gutter">
 <div class="text-center p-lg rounded-2xl hover:bg-surface-container-lowest transition-colors">
-<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">325</p>
+<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">{{ number_format($activeContributors, 0, ',', '.') }}</p>
 <p class="font-label-md text-label-md text-on-surface-variant">Kontributor Aktif</p>
 </div>
 <div class="text-center p-lg rounded-2xl hover:bg-surface-container-lowest transition-colors">
-<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">12</p>
+<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">{{ number_format($activeValidators, 0, ',', '.') }}</p>
 <p class="font-label-md text-label-md text-on-surface-variant">Validator Pakar</p>
 </div>
 <div class="text-center p-lg rounded-2xl hover:bg-surface-container-lowest transition-colors">
-<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">1250</p>
+<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">{{ number_format($totalDatasets, 0, ',', '.') }}</p>
 <p class="font-label-md text-label-md text-on-surface-variant">Dataset Video</p>
 </div>
 <div class="text-center p-lg rounded-2xl hover:bg-surface-container-lowest transition-colors">
-<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">980</p>
+<p class="font-display-lg text-display-lg font-bold text-primary mb-xs">{{ number_format($validatedDatasets, 0, ',', '.') }}</p>
 <p class="font-label-md text-label-md text-on-surface-variant">Video Terverifikasi</p>
 </div>
 </div>
@@ -270,11 +282,11 @@
 </div>
 <div class="flex gap-md">
 <div class="w-12 h-12 flex-shrink-0 rounded-full bg-secondary/10 flex items-center justify-center">
-<span class="material-symbols-outlined text-secondary">psychology</span>
+<span class="material-symbols-outlined text-secondary">fact_check</span>
 </div>
 <div>
-<h4 class="font-title-lg text-title-lg font-bold text-on-surface">Validasi AI Cerdas</h4>
-<p class="font-body-md text-body-md text-on-surface-variant">Setiap video yang diunggah melewati pengecekan otomatis berbasis Computer Vision sebelum validasi manusia.</p>
+<h4 class="font-title-lg text-title-lg font-bold text-on-surface">Validasi Otomatis Kualitas Video</h4>
+<p class="font-body-md text-body-md text-on-surface-variant">Setiap video melalui pemeriksaan kualitas teknis secara otomatis menggunakan Computer Vision dengan OpenCV sebelum diperiksa oleh pakar SIBI.</p>
 </div>
 </div>
 </div>
@@ -294,16 +306,16 @@
 <div class="w-14 h-14 rounded-xl bg-primary/5 flex items-center justify-center mb-lg group-hover:bg-primary transition-colors">
 <span class="material-symbols-outlined text-primary group-hover:text-on-primary">upload</span>
 </div>
-<h3 class="font-title-lg text-title-lg font-bold mb-md">Upload Dataset</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Unggah rekaman video isyarat Anda dengan format yang telah dioptimalkan untuk pelatihan model machine learning.</p>
+<h3 class="font-title-lg text-title-lg font-bold mb-md">Unggah Dataset</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">Unggah video gerakan SIBI berdasarkan kategori dan label dataset yang tersedia.</p>
 </div>
 <!-- Card 2 -->
 <div class="p-xl rounded-2xl bg-surface border border-outline-variant/30 hover:shadow-lg transition-all group">
 <div class="w-14 h-14 rounded-xl bg-primary/5 flex items-center justify-center mb-lg group-hover:bg-primary transition-colors">
-<span class="material-symbols-outlined text-primary group-hover:text-on-primary">smart_toy</span>
+<span class="material-symbols-outlined text-primary group-hover:text-on-primary">video_camera_front</span>
 </div>
-<h3 class="font-title-lg text-title-lg font-bold mb-md">Validasi AI</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Sistem AI kami melakukan filter awal untuk memastikan kualitas pencahayaan, posisi tangan, dan kejelasan gerakan.</p>
+<h3 class="font-title-lg text-title-lg font-bold mb-md">Validasi Kualitas Video</h3>
+<p class="font-body-md text-body-md text-on-surface-variant">Pemeriksaan resolusi, FPS, pencahayaan, ketajaman, dan kelancaran video secara otomatis menggunakan OpenCV.</p>
 </div>
 <!-- Card 3 -->
 <div class="p-xl rounded-2xl bg-surface border border-outline-variant/30 hover:shadow-lg transition-all group">
@@ -311,7 +323,7 @@
 <span class="material-symbols-outlined text-primary group-hover:text-on-primary">verified_user</span>
 </div>
 <h3 class="font-title-lg text-title-lg font-bold mb-md">Validator Pakar</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Review manual oleh ahli bahasa isyarat untuk menjamin akurasi semantik dari setiap video yang terkumpul.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Pemeriksaan kesesuaian gerakan bahasa isyarat dengan label dataset oleh Validator Pakar SIBI.</p>
 </div>
 <!-- Card 4 -->
 <div class="p-xl rounded-2xl bg-surface border border-outline-variant/30 hover:shadow-lg transition-all group">
@@ -319,7 +331,8 @@
 <span class="material-symbols-outlined text-primary group-hover:text-on-primary">database</span>
 </div>
 <h3 class="font-title-lg text-title-lg font-bold mb-md">Repository Dataset</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Akses ke basis data terstruktur yang siap digunakan untuk keperluan riset akademis dan pengembangan aplikasi.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Akses dataset video SIBI yang telah lolos seluruh tahapan validasi untuk mendukung penelitian dan pengembangan teknologi bahasa isyarat.</p>
+<a href="{{ route('repository.index') }}" class="mt-md font-label-md text-label-md font-bold text-primary hover:underline inline-flex items-center">Jelajahi Repository &rarr;</a>
 </div>
 <!-- Card 5 -->
 <div class="p-xl rounded-2xl bg-surface border border-outline-variant/30 hover:shadow-lg transition-all group">
@@ -327,7 +340,7 @@
 <span class="material-symbols-outlined text-primary group-hover:text-on-primary">groups</span>
 </div>
 <h3 class="font-title-lg text-title-lg font-bold mb-md">Crowdsourcing</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Sistem kolaborasi yang memungkinkan ribuan kontributor berpartisipasi secara simultan dari seluruh Indonesia.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Pengumpulan dataset secara kolaboratif melalui partisipasi berbagai kontributor.</p>
 </div>
 <!-- Card 6 -->
 <div class="p-xl rounded-2xl bg-surface border border-outline-variant/30 hover:shadow-lg transition-all group">
@@ -335,7 +348,7 @@
 <span class="material-symbols-outlined text-primary group-hover:text-on-primary">bar_chart</span>
 </div>
 <h3 class="font-title-lg text-title-lg font-bold mb-md">Monitoring Status</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Pantau status kontribusi Anda mulai dari tahap antrian, validasi AI, hingga status 'Terverifikasi' secara real-time.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Pantau hasil validasi awal kualitas video dan perkembangan validasi oleh pakar SIBI terhadap video yang telah diunggah.</p>
 </div>
 </div>
 </section>
@@ -351,38 +364,38 @@
 <!-- Step 1 -->
 <div class="flex flex-col items-center text-center relative z-10 step-line">
 <div class="w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xl mb-md shadow-lg border-4 border-surface">1</div>
-<h4 class="font-label-md text-label-md font-bold text-on-surface">Register</h4>
+<h4 class="font-label-md text-label-md font-bold text-on-surface">Registrasi</h4>
 <p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Buat akun kontributor baru.</p>
 </div>
 <!-- Step 2 -->
 <div class="flex flex-col items-center text-center relative z-10 step-line">
 <div class="w-16 h-16 rounded-full bg-surface-container-high text-primary flex items-center justify-center font-bold text-xl mb-md shadow-sm border-4 border-surface">2</div>
 <h4 class="font-label-md text-label-md font-bold text-on-surface">Login</h4>
-<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Masuk ke dashboard personal.</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Masuk ke dashboard kontributor.</p>
 </div>
 <!-- Step 3 -->
 <div class="flex flex-col items-center text-center relative z-10 step-line">
 <div class="w-16 h-16 rounded-full bg-surface-container-high text-primary flex items-center justify-center font-bold text-xl mb-md shadow-sm border-4 border-surface">3</div>
-<h4 class="font-label-md text-label-md font-bold text-on-surface">Upload Video</h4>
-<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Rekam atau unggah video SIBI.</p>
+<h4 class="font-label-md text-label-md font-bold text-on-surface">Unggah Video</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Unggah video gerakan SIBI.</p>
 </div>
 <!-- Step 4 -->
 <div class="flex flex-col items-center text-center relative z-10 step-line">
 <div class="w-16 h-16 rounded-full bg-surface-container-high text-primary flex items-center justify-center font-bold text-xl mb-md shadow-sm border-4 border-surface">4</div>
-<h4 class="font-label-md text-label-md font-bold text-on-surface">Validasi AI</h4>
-<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Automated quality checking.</p>
+<h4 class="font-label-md text-label-md font-bold text-on-surface">Validasi Awal</h4>
+<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Pemeriksaan kualitas video menggunakan OpenCV.</p>
 </div>
 <!-- Step 5 -->
 <div class="flex flex-col items-center text-center relative z-10 step-line">
 <div class="w-16 h-16 rounded-full bg-surface-container-high text-primary flex items-center justify-center font-bold text-xl mb-md shadow-sm border-4 border-surface">5</div>
 <h4 class="font-label-md text-label-md font-bold text-on-surface">Validator Pakar</h4>
-<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Pengecekan akhir oleh ahli.</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Pemeriksaan kesesuaian gerakan bahasa isyarat oleh pakar SIBI.</p>
 </div>
 <!-- Step 6 -->
 <div class="flex flex-col items-center text-center relative z-10">
 <div class="w-16 h-16 rounded-full bg-surface-container-high text-primary flex items-center justify-center font-bold text-xl mb-md shadow-sm border-4 border-surface">6</div>
 <h4 class="font-label-md text-label-md font-bold text-on-surface">Repository</h4>
-<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Data tersimpan di dataset utama.</p>
+<p class="font-label-sm text-label-sm text-on-surface-variant px-xs">Penyimpanan video yang telah lolos seluruh tahapan validasi.</p>
 </div>
 </div>
 </div>
@@ -403,27 +416,27 @@
 <span class="material-symbols-outlined transition-transform group-open:rotate-180">expand_more</span>
 </summary>
 <div class="px-lg pb-lg">
-<p class="font-body-md text-body-md text-on-surface-variant">Siapa saja dapat berkontribusi, baik teman tuli, praktisi bahasa isyarat, maupun masyarakat umum yang ingin belajar dan membantu membangun dataset. Kami menyediakan panduan lengkap untuk setiap gerakan isyarat.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Siapa saja dapat berkontribusi, baik teman tuli, praktisi bahasa isyarat, maupun masyarakat umum yang ingin berpartisipasi membangun dataset video Bahasa Isyarat Indonesia dengan mengikuti ketentuan dan panduan perekaman video yang disediakan.</p>
 </div>
 </details>
 <!-- Q2 -->
 <details class="group bg-surface-container-lowest rounded-2xl border border-outline-variant/30 overflow-hidden">
 <summary class="flex justify-between items-center p-lg cursor-pointer list-none">
-<span class="font-title-lg text-title-lg font-bold text-on-surface">Bagaimana standar video yang diterima?</span>
+<span class="font-title-lg text-title-lg font-bold text-on-surface">Bagaimana kriteria video yang diterima?</span>
 <span class="material-symbols-outlined transition-transform group-open:rotate-180">expand_more</span>
 </summary>
 <div class="px-lg pb-lg">
-<p class="font-body-md text-body-md text-on-surface-variant">Video harus memiliki pencahayaan yang cukup, latar belakang yang kontras/polos, dan seluruh bagian tubuh atas (kepala hingga pinggang) terlihat jelas dalam frame.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Video harus memenuhi kriteria kualitas teknis yang meliputi resolusi, frame rate (FPS), pencahayaan, ketajaman, dan kelancaran video. Selain itu, gerakan bahasa isyarat harus terlihat jelas agar dapat diperiksa oleh Validator Pakar SIBI.</p>
 </div>
 </details>
 <!-- Q3 -->
 <details class="group bg-surface-container-lowest rounded-2xl border border-outline-variant/30 overflow-hidden">
 <summary class="flex justify-between items-center p-lg cursor-pointer list-none">
-<span class="font-title-lg text-title-lg font-bold text-on-surface">Apakah data saya aman dan anonim?</span>
+<span class="font-title-lg text-title-lg font-bold text-on-surface">Bagaimana video kontribusi saya digunakan?</span>
 <span class="material-symbols-outlined transition-transform group-open:rotate-180">expand_more</span>
 </summary>
 <div class="px-lg pb-lg">
-<p class="font-body-md text-body-md text-on-surface-variant">Privasi Anda adalah prioritas kami. Kami mengaburkan informasi sensitif dan hanya menggunakan data video untuk keperluan pelatihan model AI dan riset akademik dengan persetujuan Anda.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Video yang telah lolos seluruh tahapan validasi dapat dipublikasikan melalui repository dataset untuk mendukung penelitian dan pengembangan teknologi bahasa isyarat sesuai dengan ketentuan penggunaan dataset.</p>
 </div>
 </details>
 <!-- Q4 -->
@@ -433,7 +446,7 @@
 <span class="material-symbols-outlined transition-transform group-open:rotate-180">expand_more</span>
 </summary>
 <div class="px-lg pb-lg">
-<p class="font-body-md text-body-md text-on-surface-variant">Peneliti dapat mengajukan permohonan akses melalui menu Repository dengan melampirkan proposal riset singkat untuk mendapatkan kunci akses API atau unduhan dataset.</p>
+<p class="font-body-md text-body-md text-on-surface-variant">Pengguna dapat mengakses menu Repository Dataset untuk melihat dan mengunduh video SIBI yang telah lolos validasi awal kualitas video dan validasi oleh pakar SIBI sesuai dengan ketentuan penggunaan dataset.</p>
 </div>
 </details>
 </div>
@@ -469,6 +482,7 @@
 <h5 class="font-label-md text-label-md font-bold mb-lg uppercase tracking-wider text-primary">Navigasi</h5>
 <ul class="space-y-sm">
 <li><a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-opacity" href="#beranda">Beranda</a></li>
+<li><a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-opacity" href="{{ route('repository.index') }}">Repository Dataset</a></li>
 <li><a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-opacity" href="#tentang">Tentang Kami</a></li>
 <li><a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-opacity" href="#fitur">Fitur Utama</a></li>
 <li><a class="font-body-md text-body-md text-on-surface-variant hover:text-on-surface transition-opacity" href="#faq">Pertanyaan Umum</a></li>

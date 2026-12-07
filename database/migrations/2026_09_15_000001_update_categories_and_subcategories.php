@@ -9,19 +9,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // 1. Update category "Idiom / Ungkapan / Kata Majemuk" or "idiom_expression" to "Kata Imbuhan" & "kata_imbuhan"
+        // 1. Update category "Idiom / Ungkapan / Kata Majemuk" or "idiom_expression" or "kata_imbuhan" to "Kata Majemuk" & "kata_majemuk"
         DB::table('dataset_needs')
-            ->whereIn('category_id', ['idiom_expression', 'idiom'])
+            ->whereIn('category_id', ['idiom_expression', 'idiom', 'kata_imbuhan'])
             ->orWhere('category', 'like', '%Idiom%')
+            ->orWhere('category', 'Kata Imbuhan')
             ->update([
-                'category' => 'Kata Imbuhan',
-                'category_id' => 'kata_imbuhan',
+                'category' => 'Kata Majemuk',
+                'category_id' => 'kata_majemuk',
             ]);
 
         DB::table('datasets')
-            ->whereIn('category', ['Idiom / Ungkapan / Kata Majemuk', 'idiom_expression', 'idiom'])
+            ->whereIn('category', ['Idiom / Ungkapan / Kata Majemuk', 'idiom_expression', 'idiom', 'Kata Imbuhan', 'kata_imbuhan'])
             ->update([
-                'category' => 'Kata Imbuhan',
+                'category' => 'Kata Majemuk',
             ]);
 
         // 3. Map existing subcategories for "Kata" to the 4 official subcategories

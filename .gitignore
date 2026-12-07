@@ -22,10 +22,9 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
-# Private developer seeder
-/database/seeders/DatabaseSeeder.php
 # Local testing files
 /scratch/
+/test_validator_dashboard.php
 # Python cache
 /ai_validation/__pycache__/
 # Python virtual environment

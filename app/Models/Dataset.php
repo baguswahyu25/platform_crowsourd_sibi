@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DatasetStatus;
+use App\Services\SibiTaxonomyService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +15,10 @@ class Dataset extends Model
     protected $attributes = [
         'auto_validation_status' => 'pending',
         'status' => 'pending',
+    ];
+
+    protected $appends = [
+        'group_name',
     ];
 
     protected $fillable = [
@@ -61,6 +66,47 @@ class Dataset extends Model
             'video_height' => 'integer',
             'video_fps' => 'float',
         ];
+    }
+
+    public function getTaxonomyCategoryIdAttribute(): ?string
+    {
+        return SibiTaxonomyService::resolveCategoryId($this->category);
+    }
+
+    public function getCategoryDisplayAttribute(): string
+    {
+        return SibiTaxonomyService::categoryName($this->category) ?? $this->category;
+    }
+
+    public function getSubcategoryDisplayAttribute(): ?string
+    {
+        return SibiTaxonomyService::isDynamic($this->taxonomy_category_id)
+            ? null
+            : SibiTaxonomyService::subcategoryName($this->category, $this->subcategory);
+    }
+
+    public function scopeForCategory($query, string $category)
+    {
+        $id = SibiTaxonomyService::resolveCategoryId($category);
+        if ($id === null) {
+            return $query->where('category', $category);
+        }
+
+        return $query->where(function ($filter) use ($id) {
+            $filter->whereIn('category', SibiTaxonomyService::storedCategoryNames($id));
+            if (SibiTaxonomyService::isDynamic($id)) {
+                $filter->orWhere('subcategory', $id);
+            }
+        });
+    }
+
+    public function getGroupNameAttribute(): ?string
+    {
+        return SibiTaxonomyService::groupFor(
+            $this->category,
+            $this->subcategory,
+            $this->sign_label
+        );
     }
 
     public function getContributorDisplayAttribute(): string

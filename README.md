@@ -1,59 +1,43 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Crowdsourcing Dataset SIBI
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi Laravel 12 untuk kontribusi video, pemeriksaan teknis OpenCV, validasi pakar, dan repositori publik. Instalasi penelitian baru memakai PostgreSQL kosong dan master kanonis sebanyak 144 kebutuhan aktif dalam lima kategori. Kalimat dan Cerpen tetap memakai input dinamis. Target 4.080 video adalah target penelitian; unggahan tidak dibatasi per label.
 
-## About Laravel
+## Deployment VPS baru
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Sebelum go-live, verifikasi bahwa kebijakan akses berkas kandidat sesuai dengan persetujuan peserta. Login dan registrasi memerlukan pasangan Turnstile produksi. Gunakan cache bersama yang mendukung penambahan atomik, seperti database atau Redis, agar token yang sudah dipakai ditolak antarproses.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+1. **Siapkan server.** Gunakan Linux LTS (misalnya Ubuntu), PHP 8.4 CLI dan FPM dengan `pdo_pgsql`, `mbstring`, `intl`, `curl`, `xml/dom`, `openssl`, `fileinfo`, `ctype`, `tokenizer`, dan `zip`. Siapkan Composer 2, Node.js 22.12+ atau 24, Python 3.12, paket `python3-venv`, pustaka runtime OpenCV (GL dan GLib jika diperlukan), serta FFmpeg (untuk `ffprobe`). Aktifkan `proc_open` untuk menjalankan Python. Gunakan Nginx atau Apache dengan PHP-FPM.
+2. **Ambil rilis yang sudah ditinjau dari GitHub.** Checkout tag atau commit yang disetujui, lalu jalankan perintah berikut sebagai pengguna deployment. Gunakan direktori aplikasi di luar root web umum.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+   ```sh
+   composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+   npm ci
+   npm run build
+   python3 -m venv ai_validation/venv
+   ai_validation/venv/bin/pip install -r ai_validation/requirements.txt
+   ai_validation/venv/bin/python -c 'import cv2, numpy; print(cv2.__version__, numpy.__version__)'
+   ffprobe -version
+   ```
 
-## Learning Laravel
+3. **Buat `.env` privat dari `.env.example` pada instalasi baru.** Isi `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://<domain>`, dan `PYTHON_PATH` dengan jalur absolut interpreter venv. Gunakan `SESSION_SECURE_COOKIE=true`. Jalankan `php artisan key:generate` sekali lalu simpan kunci secara aman. Konfigurasikan SMTP yang benar untuk OTP/reset dan pasangan site key/secret Turnstile produksi. Uji pengiriman email dan penolakan token Turnstile tak valid sebelum go-live.
+4. **Pilih project Supabase penelitian baru.** Gunakan host, port, nama database dan role project baru. Tetapkan `DB_CONNECTION=pgsql`, isi `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD`. Gunakan koneksi direct yang dapat dijangkau dari VPS atau session pooler. Gunakan TLS dengan `DB_SSLMODE=verify-full` dan trust root PostgreSQL yang sesuai pada akun layanan. Jika memakai `DB_URL`, periksa nilai URL dan parameternya karena dapat mengganti pengaturan individual. Biarkan `DB_URL` kosong bila memakai variabel individual. Verifikasi identitas server/database dan TLS dengan client PostgreSQL, lalu pastikan skema aplikasi kosong. Project Supabase memiliki skema sistem sendiri, sehingga pemeriksaan kosong berlaku untuk skema aplikasi. Pakai role migrasi dengan hak DDL yang diperlukan dan role runtime dengan hak tabel/sequence yang diperlukan. Jangan memberikan akses publik ke tabel Laravel melalui Data API project.
+5. **Konfigurasikan bucket R2 baru.** Isi variabel `CLOUDFLARE_R2_*` dengan endpoint S3, nama bucket, kredensial khusus bucket, dan URL HTTPS pemutaran objek repository. Untuk repositori publik, pastikan URL tersebut dapat mengirim objek yang memang disetujui untuk publikasi. Simpan hanya media yang telah dipublikasikan aplikasi ke bucket ini. Unggahan masuk memakai disk Laravel `public`. Rilis ini dapat memakai repository lokal jika publikasi R2 gagal, jadi verifikasi jalur R2 secara terpisah.
+6. **Atur web server dan permission.** Document root harus mengarah ke direktori `public/`. Arahkan permintaan aplikasi ke `index.php`, konfigurasi HTTPS dan unggahan sesuai batas aplikasi, dan arahkan PHP-FPM ke runtime yang sama dengan CLI. Berikan akses tulis seperlunya pada `storage/` dan `bootstrap/cache/`; lindungi `.env` dari akun lain. Jalankan `php artisan storage:link`. Blokir akses langsung dari web ke direktori kandidat `/storage/datasets/` bila persetujuan publik wajib; uji alur pemutaran validator terlebih dahulu karena cakupan dan rute privat perlu ditinjau. Gunakan izin peserta dan kebijakan retensi yang disetujui penelitian.
+7. **Periksa aset visual rilis.** Paket rilis mencakup tiga aset branding di `storage/app/public/`. Periksa HTTP 200 untuk `/storage/logo.jpg`, `/storage/hero.jpg`, dan `/storage/sibisection.jpg` setelah membuat storage link. Direktori avatar, dataset, dan repository dari mesin lama tetap di luar paket rilis.
+8. **Inisialisasi hanya project yang baru dan kosong.** Jalankan dengan konfigurasi efektif target baru yang sudah diperiksa.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+   ```sh
+   php artisan migrate --force
+   php artisan db:seed --force
+   php artisan sibi:create-staff admin
+   php artisan sibi:create-staff validator
+   php artisan config:cache
+   php artisan route:list
+   ```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+   Seeder hanya menambahkan master. Verifikasi bahwa 144 kebutuhan aktif memiliki `current_count = 0` sebelum membuka kontribusi. Rekam hasil verifikasi saat belum ada dataset atau validasi. Buat setiap akun petugas dengan email yang telah dikonfirmasi dan kata sandi unik melalui prompt tersembunyi.
+9. **Periksa kesiapan.** Untuk kode saat ini, email dan OpenCV diproses sinkron. Gunakan `QUEUE_CONNECTION=sync`; worker dan scheduler belum diperlukan untuk alur ini. Periksa login dan hak tiap peran, OTP/reset, unggah sintetis lolos/gagal OpenCV, persetujuan dan penolakan pakar, unduhan, filter kategori, serta objek R2 melalui project uji. Periksa juga respons untuk file hilang dan kegagalan publikasi. Gunakan storage, akun, dan bucket uji terpisah dari data penelitian.
 
-## Laravel Sponsors
+## Pengujian
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Gunakan database PostgreSQL disposable di loopback dengan nama `sibi_test_*` dan set `SIBI_DISPOSABLE_PG_DATABASE` sesuai nama database. Siapkan lingkungan Laravel testing yang terisolasi dari konfigurasi produksi. Suite dapat dijalankan dengan `vendor/bin/phpunit --do-not-cache-result`. Pengujian OpenCV nyata memerlukan `SIBI_TEST_VIDEO_PASS` dan `SIBI_TEST_VIDEO_FAIL` yang menunjuk ke dua video sintetis uji, serta `PYTHON_PATH` ke interpreter yang memiliki dependensi di atas.

@@ -1,4 +1,4 @@
-<x-app-layout title="Hasil Validasi AI - SIBI Dataset Platform" role="contributor">
+<x-app-layout title="Hasil Validasi Awal - SIBI Dataset Platform" role="contributor">
     <div class="max-w-4xl mx-auto space-y-8 py-6">
         @php
             $d = $failedDataset ?? [];
@@ -13,7 +13,7 @@
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight">✕ VALIDASI BELUM BERHASIL</h1>
                 <p class="text-xs sm:text-sm text-rose-100 max-w-md mx-auto">
-                    Video belum memenuhi salah satu atau beberapa kriteria analisis AI otomatis (OpenCV). Silakan lakukan perekaman ulang.
+                    Video belum memenuhi kriteria analisis kualitas teknis Computer Vision (OpenCV). Silakan lakukan perekaman ulang.
                 </p>
             </div>
 
@@ -23,10 +23,10 @@
                     <div>
                         <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Judul Berkas Dataset</span>
                         <h2 class="text-base font-extrabold text-slate-900">{{ $d['title'] ?? 'Peragaan SIBI' }}</h2>
-                        <p class="text-xs text-slate-500">Label: "{{ $d['sign_label'] ?? 'A' }}" • Kategori: {{ $d['category'] ?? 'Abjad SIBI' }}</p>
+                        <p class="text-xs text-slate-500">Label: "{{ $d['sign_label'] ?? 'A' }}" • Kategori: {{ $d['category'] ?? 'Alfabet' }}</p>
                     </div>
                     <span class="px-3 py-1 bg-rose-100 text-rose-800 font-extrabold text-xs rounded-full border border-rose-200">
-                        AI Check Failed
+                        Validasi Awal Belum Lolos
                     </span>
                 </div>
 
@@ -123,7 +123,7 @@
                             Upload Ulang Video
                         </a>
                     @else
-                        <a href="{{ route('contributor.dataset.upload') }}" class="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-md transition flex items-center justify-center gap-2">
+                        <a href="{{ route('contributor.dataset.upload', array_filter(['category' => $d['category_id'] ?? null])) }}" class="w-full min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-md transition flex items-center justify-center gap-2">
                             <span class="material-symbols-outlined text-base">upload</span>
                             Upload Ulang Video
                         </a>

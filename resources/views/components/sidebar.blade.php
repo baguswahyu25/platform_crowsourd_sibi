@@ -43,6 +43,9 @@
                     <a href="{{ route('admin.pengguna.index') }}" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ Str::startsWith($currentRoute, 'admin.pengguna') ? 'bg-blue-50 text-blue-600 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <span class="material-symbols-outlined text-sm mr-3">group</span> Kelola Pengguna
                     </a>
+                    <a href="{{ route('admin.repository.index') }}" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ Str::startsWith($currentRoute, 'admin.repository') ? 'bg-blue-50 text-blue-600 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
+                        <span class="material-symbols-outlined text-sm mr-3">folder_open</span> Kelola Repository
+                    </a>
                     <a href="{{ route('admin.laporan.index') }}" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ Str::startsWith($currentRoute, 'admin.laporan') ? 'bg-blue-50 text-blue-600 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <span class="material-symbols-outlined text-sm mr-3">analytics</span> Laporan & Analitik
                     </a>

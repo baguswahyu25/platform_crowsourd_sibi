@@ -37,7 +37,7 @@
                                 {{ $dataset->user->name ?? 'Ahmad Risyad' }} ({{ $dataset->user->datasets->count() ?? 1 }}x Upload)
                             </span>
                         </td>
-                        <td class="px-5 py-4 text-slate-700 font-medium">{{ $dataset->category }}</td>
+                        <td class="px-5 py-4 text-slate-700 font-medium">{{ $dataset->category_display }}</td>
                         <td class="px-5 py-4 text-slate-500">{{ $dataset->created_at->format('d M Y, H:i') }}</td>
                         <td class="px-5 py-4 text-right">
                             <a href="{{ route('validator.detail', $dataset->id) }}" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center min-h-[44px]">
