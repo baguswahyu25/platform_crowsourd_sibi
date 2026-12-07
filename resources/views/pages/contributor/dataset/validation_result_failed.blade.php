@@ -116,7 +116,7 @@
                 </div>
 
                 <!-- Action Button -->
-                <div class="pt-2">
+                <div class="pt-2 space-y-3">
                     @if(!empty($d['dataset_need_id']))
                         <a href="{{ route('contributor.dataset.upload', ['need_id' => $d['dataset_need_id']]) }}" class="w-full min-h-[44px] px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-md transition flex items-center justify-center gap-2">
                             <span class="material-symbols-outlined text-base">upload</span>
@@ -128,6 +128,10 @@
                             Upload Ulang Video
                         </a>
                     @endif
+                    <a href="{{ route('contributor.dashboard') }}" class="w-full min-h-[44px] px-6 py-3 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined text-base">arrow_back</span>
+                        Kembali ke Dashboard
+                    </a>
                 </div>
             </div>
         </div>

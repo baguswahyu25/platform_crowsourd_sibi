@@ -9,7 +9,7 @@
         needs: {{ Js::from($needs) }},
 
         // Cascading Dependent Dropdown States (Flow A)
-        activeCategory: {{ Js::from($selectedNeed?->taxonomy_category_id ?? old('category_id', $uploadCategory ?? '')) }},
+        activeCategory: {{ Js::from($selectedNeed?->taxonomy_category_id ?? old('category_id', $uploadCategory ?? 'alphabet')) }},
         activeSubcategory: '',
         activeGroup: '',
         selectedNeedId: '',
@@ -58,8 +58,9 @@
             });
         },
 
-        onCategoryChange() {
-            if (this.isLocked) return;
+        onCategoryChange(category) {
+            if (this.isLocked || category === this.activeCategory) return;
+            this.activeCategory = category;
             this.activeSubcategory = '';
             this.activeGroup = '';
             this.selectedNeedId = '';
@@ -95,7 +96,7 @@
             if (this.isLocked) return;
 
             const oldId = {{ Js::from(old('dataset_need_id')) }};
-            const oldSubcategory = {{ Js::from(old('subcategory')) }};
+            const oldSubcategory = {{ Js::from(old('subcategory', ($uploadCategory ?? 'alphabet') === 'alphabet' ? 'Huruf' : null)) }};
             const oldGroup = {{ Js::from(old('word_group')) }};
             if (!this.taxonomy[this.activeCategory]) this.activeCategory = '';
             if (this.isDynamic) return;
@@ -109,6 +110,8 @@
             });
         }
     }">
+
+        <x-breadcrumb :items="['Panel Kontributor' => route('contributor.dashboard'), 'Upload Dataset' => '']" />
 
         @if($errors->any())
             <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold space-y-1 shadow-xs">
@@ -263,12 +266,77 @@
                 <!-- Hero Heading -->
                 <div class="mb-6">
                     <div class="flex items-center gap-2 mb-1">
-                        <span class="px-3 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-extrabold rounded-full uppercase tracking-wider">Unggah Video SIBI</span>
-                        <span class="text-xs text-slate-400">• Struktur Kategori Resmi Penelitian</span>
+                        <span class="px-3 py-0.5 bg-purple-100 text-purple-800 text-[10px] font-extrabold rounded-full uppercase tracking-wider">Flow A: Kontrol Pilihan Bebas</span>
+                        <span class="text-xs text-slate-400">• Dari Menu Panel Kontributor</span>
                     </div>
-                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">Unggah Video Dataset SIBI</h1>
+                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">Upload Dataset Umum</h1>
                     <p class="text-sm text-slate-600 max-w-2xl leading-relaxed">
-                        Pilih kategori utama. Untuk Alfabet, Kata, atau Idiom/Ungkapan/Kata Majemuk, pilih label yang tersedia. Untuk Kalimat atau Cerpen, isi teks yang Anda peragakan.
+                        Pilih kategori dataset (Alfabet, Kata, Idiom/Ungkapan/Kata Majemuk, Kalimat, atau Cerpen).
+                    </p>
+                </div>
+
+                <!-- 5 MAIN CATEGORY SELECTION TABS -->
+                <div class="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-2 mb-6">
+                    <button type="button" @click="onCategoryChange('alphabet')" :aria-pressed="activeCategory === 'alphabet'" :class="activeCategory === 'alphabet' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-outlined text-base">abc</span>
+                        {{ $taxonomyTree['alphabet']['display_label'] }}
+                    </button>
+                    <button type="button" @click="onCategoryChange('word')" :aria-pressed="activeCategory === 'word'" :class="activeCategory === 'word' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-outlined text-base">spellcheck</span>
+                        {{ $taxonomyTree['word']['display_label'] }}
+                    </button>
+                    <button type="button" @click="onCategoryChange('idiom_expression')" :aria-pressed="activeCategory === 'idiom_expression'" :class="activeCategory === 'idiom_expression' ? 'bg-blue-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-outlined text-base">auto_awesome</span>
+                        {{ $taxonomyTree['idiom_expression']['display_label'] }}
+                    </button>
+                    <button type="button" @click="onCategoryChange('sentence')" :aria-pressed="activeCategory === 'sentence'" :class="activeCategory === 'sentence' ? 'bg-teal-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-outlined text-base">notes</span>
+                        {{ $taxonomyTree['sentence']['display_label'] }}
+                    </button>
+                    <button type="button" @click="onCategoryChange('short_story')" :aria-pressed="activeCategory === 'short_story'" :class="activeCategory === 'short_story' ? 'bg-purple-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'" class="flex-1 min-w-[130px] px-3 py-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-outlined text-base">auto_stories</span>
+                        {{ $taxonomyTree['short_story']['display_label'] }}
+                    </button>
+                </div>
+
+                <div x-show="hasSubcategories" x-cloak :class="activeCategory === 'alphabet' ? 'flex flex-wrap items-center gap-3' : 'flex flex-col gap-2'" class="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 mb-6">
+                    <span class="text-xs font-bold text-blue-900 uppercase tracking-wider" x-text="'Subkategori ' + taxonomy[activeCategory]?.name + ':'"></span>
+                    <div class="flex flex-wrap gap-2">
+                        <template x-for="(sub, index) in subcategoryOptions" :key="sub">
+                            <button type="button" @click="activeSubcategory = sub; onSubcategoryChange()" :aria-pressed="activeSubcategory === sub"
+                                :class="activeSubcategory === sub ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 hover:bg-slate-100'"
+                                class="px-4 py-1.5 rounded-lg text-xs font-bold transition"
+                                x-text="(index + 1) + '. ' + taxonomy[activeCategory].subcategories[sub].name + (activeCategory === 'alphabet' ? (sub === 'Huruf' ? ' (A - Z)' : ' (1 - 10)') : '')"></button>
+                        </template>
+                    </div>
+                </div>
+                <div x-show="hasGroups" x-cloak class="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 mb-6 flex flex-col gap-2">
+                    <span class="text-xs font-bold text-blue-900 uppercase tracking-wider">Kelompok Kata Benda:</span>
+                    <div class="flex flex-wrap gap-2">
+                        <template x-for="group in groupOptions" :key="group">
+                            <button type="button" @click="activeGroup = group; onGroupChange()" :aria-pressed="activeGroup === group"
+                                :class="activeGroup === group ? 'bg-blue-600 text-white shadow-xs' : 'bg-white text-slate-700 hover:bg-slate-100'"
+                                class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition" x-text="group"></button>
+                        </template>
+                    </div>
+                </div>
+
+                <div x-show="!isDynamic" x-cloak class="mb-6">
+                    <label for="upload-label" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        Pilih Label Predefined Kebutuhan Dataset
+                        <span class="text-rose-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <select id="upload-label" form="uploadFormGeneral" :value="selectedNeedId" @change="onNeedChange($event.target.value)" :required="!isDynamic" :disabled="isDynamic || availableNeedOptions.length === 0" class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400">
+                            <option value="">-- Pilih Label SIBI --</option>
+                            <template x-for="item in availableNeedOptions" :key="item.id">
+                                <option :value="item.id" :selected="String(item.id) === String(selectedNeedId)" x-text="item.title + ' (' + item.current_count + ' Video Terkumpul)'"></option>
+                            </template>
+                        </select>
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1" x-show="availableNeedOptions.length === 0">
+                        Pilih kategori<span x-show="hasSubcategories">, subkategori</span><span x-show="hasGroups">, dan kelompok</span> terlebih dahulu untuk memuat pilihan label.
                     </p>
                 </div>
 
@@ -279,20 +347,13 @@
                             <span class="material-symbols-outlined text-3xl">dataset</span>
                         </div>
                         <div class="flex-1 w-full">
-                            <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
-                                <div>
-                                    <span class="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">
-                                        <span x-text="selectedNeed.category"></span>
-                                        <template x-if="selectedNeed.subcategory">
-                                            <span> &bull; <span x-text="taxonomy[activeCategory].subcategories[selectedNeed.subcategory]?.name || selectedNeed.subcategory"></span></span>
-                                        </template>
-                                        <template x-if="selectedNeed.group_name">
-                                            <span> &bull; <span x-text="selectedNeed.group_name"></span></span>
-                                        </template>
-                                    </span>
-                                    <h3 class="text-base font-bold text-blue-900" x-text="'Label Terpilih: ' + selectedNeed.title"></h3>
-                                </div>
+                            <div class="flex flex-wrap gap-2 justify-between items-center mb-3">
+                                <h3 class="text-base font-bold text-blue-900" x-text="selectedNeed.category + ': ' + selectedNeed.title"></h3>
                                 <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-bold" x-text="selectedNeed.current_count + ' Video Terkumpul'"></span>
+                            </div>
+                            <div class="bg-white/80 p-3 rounded-xl border border-white">
+                                <p class="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1">Status Pengumpulan Video</p>
+                                <p class="font-bold text-blue-600 text-sm" x-text="selectedNeed.current_count + ' Video Telah Terkumpul'"></p>
                             </div>
                         </div>
                     </div>
@@ -310,81 +371,9 @@
                                 <input type="hidden" name="title" :disabled="isDynamic" :value="selectedLabel ? 'Peragaan ' + selectedLabel : ''">
                                 <input type="hidden" name="sign_label" :disabled="isDynamic" :value="selectedLabel">
 
-                                <!-- CASCADING / DEPENDENT DROPDOWNS -->
-                                <div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-5 space-y-4">
-                                    <div class="flex items-center gap-2 text-xs font-extrabold text-slate-700 uppercase tracking-wider">
-                                        <span class="material-symbols-outlined text-blue-600 text-base">account_tree</span>
-                                        <span>Pemilihan Kategori & Label Dataset</span>
-                                    </div>
-
-                                    <!-- 1. Kategori Utama -->
-                                    <div>
-                                        <label for="upload-category" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                            1. Kategori Utama <span class="text-rose-500">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <select id="upload-category" name="category_id" x-model="activeCategory" @change="onCategoryChange()" required class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer">
-                                                <option value="">-- Pilih Kategori Utama --</option>
-                                                @foreach($taxonomyTree as $id => $category)
-                                                    <option value="{{ $id }}">{{ $category['display_label'] }}</option>
-                                                @endforeach
-                                            </select>
-                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
-                                        </div>
-                                    </div>
-
-                                    <!-- 2. Subkategori (Tampil hanya jika kategori memiliki subkategori) -->
-                                    <div x-show="hasSubcategories" x-cloak>
-                                        <label for="upload-subcategory" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                            2. Subkategori <span class="text-rose-500">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <select id="upload-subcategory" name="subcategory" x-model="activeSubcategory" @change="onSubcategoryChange()" :required="hasSubcategories" :disabled="!hasSubcategories" class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer">
-                                                <option value="">-- Pilih Subkategori --</option>
-                                                <template x-for="sub in subcategoryOptions" :key="sub">
-                                                    <option :value="sub" x-text="taxonomy[activeCategory].subcategories[sub].name"></option>
-                                                </template>
-                                            </select>
-                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
-                                        </div>
-                                    </div>
-
-                                    <!-- 3. Kelompok Kata Benda (Tampil hanya jika Subkategori === 'Kata Benda') -->
-                                    <div x-show="hasGroups" x-cloak>
-                                        <label for="upload-group" class="block text-xs font-bold text-indigo-800 uppercase tracking-wider mb-1.5">
-                                            3. Kelompok Kata Benda <span class="text-rose-500">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <select id="upload-group" name="word_group" x-model="activeGroup" @change="onGroupChange()" :required="hasGroups" :disabled="!hasGroups" class="w-full h-12 pl-4 pr-10 bg-white border border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer">
-                                                <option value="">-- Pilih Kelompok Kata Benda --</option>
-                                                <template x-for="grp in groupOptions" :key="grp">
-                                                    <option :value="grp" x-text="grp"></option>
-                                                </template>
-                                            </select>
-                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
-                                        </div>
-                                    </div>
-
-                                    <!-- 4. Label SIBI -->
-                                    <div x-show="!isDynamic">
-                                        <label for="upload-label" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                            <span x-text="hasGroups ? '4. Label SIBI' : (hasSubcategories ? '3. Label SIBI' : '2. Label SIBI')"></span>
-                                            <span class="text-rose-500">*</span>
-                                        </label>
-                                        <div class="relative">
-                                            <select id="upload-label" :value="selectedNeedId" @change="onNeedChange($event.target.value)" :required="!isDynamic" :disabled="isDynamic || availableNeedOptions.length === 0" class="w-full h-12 pl-4 pr-10 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 text-slate-800 font-semibold text-sm transition shadow-xs appearance-none cursor-pointer disabled:bg-slate-100 disabled:text-slate-400">
-                                                <option value="">-- Pilih Label SIBI --</option>
-                                                <template x-for="item in availableNeedOptions" :key="item.id">
-                                                    <option :value="item.id" :selected="String(item.id) === String(selectedNeedId)" x-text="item.title + ' (' + item.current_count + ' Video Terkumpul)'"></option>
-                                                </template>
-                                            </select>
-                                            <span class="absolute right-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 pointer-events-none">expand_more</span>
-                                        </div>
-                                        <p class="text-[11px] text-slate-400 mt-1" x-show="availableNeedOptions.length === 0">
-                                            Pilih kategori<span x-show="hasSubcategories">, subkategori</span><span x-show="hasGroups">, dan kelompok</span> terlebih dahulu untuk memuat pilihan label.
-                                        </p>
-                                    </div>
-                                </div>
+                                <input type="hidden" name="category_id" :value="activeCategory">
+                                <input type="hidden" name="subcategory" :value="activeSubcategory" :disabled="!hasSubcategories">
+                                <input type="hidden" name="word_group" :value="activeGroup" :disabled="!hasGroups">
 
                                 @include('pages.contributor.dataset.dynamic-fields')
 

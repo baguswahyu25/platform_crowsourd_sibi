@@ -91,9 +91,9 @@
                             <span class="material-symbols-outlined text-base">assignment_turned_in</span>
                             Dataset Saya
                         </a>
-                        <a href="{{ route('landing') }}" class="flex-1 min-h-[44px] px-6 py-3 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2">
+                        <a href="{{ route('contributor.dashboard') }}" class="flex-1 min-h-[44px] px-6 py-3 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2">
                             <span class="material-symbols-outlined text-base">home</span>
-                            Kembali ke Beranda
+                            Kembali ke Dashboard
                         </a>
                     </div>
                 </div>

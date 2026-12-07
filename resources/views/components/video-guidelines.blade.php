@@ -48,26 +48,31 @@
     </div>
 
     <!-- Stepper Footer -->
-    <div class="pt-4 border-t border-slate-100">
-        <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+    <style>
+        @container (max-width: 239px) {
+            .video-guidelines-flow { display: none; }
+        }
+    </style>
+    <div style="container-type: inline-size">
+        <div class="video-guidelines-flow pt-4 border-t border-slate-100 flex items-center justify-between text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
             <div class="flex flex-col items-center gap-1">
                 <span class="material-symbols-outlined text-sm">cloud_upload</span>
-                <span>UPLOAD</span>
+                <span>UNGGAH</span>
             </div>
             <span class="material-symbols-outlined text-xs">chevron_right</span>
             <div class="flex flex-col items-center gap-1 text-blue-600 font-black">
-                <span class="material-symbols-outlined text-sm">smart_toy</span>
-                <span>VALIDASI AI</span>
+                <span class="material-symbols-outlined text-sm">document_scanner</span>
+                <span>VALIDASI AWAL</span>
             </div>
             <span class="material-symbols-outlined text-xs">chevron_right</span>
             <div class="flex flex-col items-center gap-1">
                 <span class="material-symbols-outlined text-sm">verified_user</span>
-                <span>PAKAR</span>
+                <span>VALIDASI PAKAR</span>
             </div>
             <span class="material-symbols-outlined text-xs">chevron_right</span>
             <div class="flex flex-col items-center gap-1">
                 <span class="material-symbols-outlined text-sm">database</span>
-                <span>REPO</span>
+                <span>REPOSITORI</span>
             </div>
         </div>
     </div>
