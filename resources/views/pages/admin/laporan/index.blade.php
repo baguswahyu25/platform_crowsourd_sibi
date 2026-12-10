@@ -1,5 +1,19 @@
 <x-app-layout title="Laporan & Analitik - Administrator SIBI Platform" role="admin">
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #sibi-report-print, #sibi-report-print * { visibility: visible; }
+            #sibi-report-print { position: absolute; inset: 0; padding: 1rem; overflow: visible; }
+            #sibi-report-print article { break-inside: avoid; }
+        }
+    </style>
     <div class="space-y-6">
+        <section id="sibi-report-print" class="hidden print:block" aria-label="Ringkasan cetak">
+            <h1 class="text-2xl font-bold">Ringkasan Laporan Dataset SIBI</h1>
+            <p>{{ $reportTime->format('d M Y H:i T') }} · {{ $category ? \App\Services\SibiTaxonomyService::categoryName($category) : 'Semua kategori' }}</p>
+            <p>Percobaan pemeriksaan mencakup data yang tercatat sejak fitur audit diterapkan.</p>
+            @include('pages.admin.laporan.summary')
+        </section>
         <x-breadcrumb :items="['Panel Admin' => route('admin.dashboard'), 'Laporan & Analitik' => '']" />
 
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs">
@@ -7,7 +21,7 @@
                 <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Laporan & Analitik Pengunggahan Kontributor</h1>
                 <p class="text-xs text-slate-500 mt-1">Pantau total pengunggahan berkas dataset dari setiap kontributor terdaftar.</p>
             </div>
-            <x-button variant="primary" icon="download">Cetak Ringkasan Laporan</x-button>
+            <x-button variant="primary" icon="download" type="button" onclick="window.print()">Cetak Ringkasan Laporan</x-button>
         </div>
 
         <form method="GET" action="{{ route('admin.laporan.index') }}" class="flex items-center gap-3">
@@ -21,11 +35,8 @@
             <button type="submit" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold">Terapkan</button>
         </form>
 
-        <!-- 3 Summary Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            <x-card title="Total Sampel Diunggah" value="{{ $datasets->count() }} Berkas" icon="folder" trend="Multi-Upload Per Contributor" :trendUp="true" />
-            <x-card title="Tingkat Kelulusan Validasi" value="{{ $datasets->count() > 0 ? round(($datasets->filter(fn($d) => ($d->status->value ?? $d->status) === 'validated')->count() / $datasets->count()) * 100, 1) . '%' : '0%' }}" icon="analytics" trend="Persentase Dataset Valid" :trendUp="true" />
-            <x-card title="Total Sampel Tervalidasi" value="{{ $datasets->filter(fn($d) => ($d->status->value ?? $d->status) === 'validated')->count() }} Berkas" icon="fact_check" trend="Dataset Terverifikasi" :trendUp="true" />
+        <div class="print:hidden">
+            @include('pages.admin.laporan.summary')
         </div>
 
         <!-- Contributor Activity & Multi-Upload Table -->
@@ -55,7 +66,7 @@
                         @php
                             $user = $userDatasets->first()->user ?? null;
                             $code = $userDatasets->first()->contributor_code ?? ('Kontributor ' . $userId);
-                            $validatedCount = $userDatasets->filter(fn($d) => ($d->status->value ?? $d->status) === 'validated')->count();
+                            $validatedCount = $userDatasets->filter(fn($d) => $d->status->value === 'validated' && $d->auto_validation_status === 'passed' && $d->approval !== null)->count();
                         @endphp
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="px-5 py-4 font-black text-blue-600">
@@ -72,7 +83,7 @@
                                 </span>
                             </td>
                             <td class="px-5 py-4 text-emerald-600 font-bold">
-                                {{ $validatedCount }} Berkas Valid
+                                {{ $validatedCount }} Bukti Validasi Berlapis
                             </td>
                             <td class="px-5 py-4">
                                 <x-badge type="active" label="Aktif Berkontribusi" />

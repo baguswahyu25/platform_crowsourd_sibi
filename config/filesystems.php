@@ -38,6 +38,13 @@ return [
             'report' => false,
         ],
 
+        'dataset_candidates' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/dataset-media'),
+            'visibility' => 'private',
+            'throw' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

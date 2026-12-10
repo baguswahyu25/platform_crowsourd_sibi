@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreDatasetRequest;
 use App\Models\Dataset;
+use App\Models\InitialValidationAttempt;
 use App\Models\DatasetNeed;
 use App\Services\DatasetService;
 use App\Services\SibiTaxonomyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
@@ -31,13 +33,25 @@ class DatasetController extends Controller
         $role = $user ? (is_object($user->role) ? $user->role->value : $user->role) : null;
         $isAdminOrValidator = in_array($role, ['admin', 'validator']);
         $datasetStatus = is_object($dataset->status) ? $dataset->status->value : $dataset->status;
-        $isPublic = ($datasetStatus === 'validated');
+        $isPublic = $datasetStatus === 'validated' && Dataset::publiclyAvailable()->whereKey($dataset->id)->exists();
 
         if (!$isOwner && !$isAdminOrValidator && !$isPublic) {
             abort(403, 'Anda tidak memiliki hak akses untuk melihat rincian dataset kontributor lain.');
         }
 
         return view('pages.dataset.detail', compact('dataset', 'id'));
+    }
+
+    public function media(Request $request, Dataset $dataset): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $user = $request->user();
+        abort_unless((int) $user->id === (int) $dataset->user_id
+            || in_array($user->role->value ?? $user->role, ['admin', 'validator'], true), 403);
+
+        $path = $dataset->privateMediaPath();
+        abort_if($path === null, 404);
+
+        return response()->file($path, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function store(Request $request): RedirectResponse
@@ -154,7 +168,10 @@ class DatasetController extends Controller
         $file = $request->file('dataset_file');
 
         try {
-            $path = $file->store('datasets', 'public');
+            $path = $file->store('candidates', 'dataset_candidates');
+            if (!$path) {
+                return $redirectWithError('Gagal menyimpan video unggahan.', 'dataset_file');
+            }
             $extension = strtolower($file->getClientOriginalExtension());
             $fileSize = $file->getSize();
         } catch (\Throwable $e) {
@@ -163,10 +180,7 @@ class DatasetController extends Controller
         }
 
         // 5. Jalankan Skrip Python Validasi Kualitas Video (OpenCV & NumPy) secara Real Production
-        $fullVideoPath = storage_path('app/public/' . $path);
-        if (!file_exists($fullVideoPath)) {
-            $fullVideoPath = storage_path('app/' . $path);
-        }
+        $fullVideoPath = Storage::disk('dataset_candidates')->path($path);
 
         $pythonBinary = config('services.video_validation.python');
         if (!$pythonBinary || !file_exists($pythonBinary)) {
@@ -189,27 +203,45 @@ class DatasetController extends Controller
             }
         }
 
-        $pythonResult = Process::run([
-            $pythonBinary,
-            base_path('ai_validation/analyze_video.py'),
-            $fullVideoPath
-        ]);
-
-        $rawOutput = $pythonResult->output();
-        $output = json_decode($rawOutput, true);
-
-        if (!is_array($output) || !isset($output['success']) || !$output['success']) {
-            Storage::disk('public')->delete($path);
-            Log::error('AI Validation Execution Error:', [
-                'exit_code' => $pythonResult->exitCode(),
-                'raw_output' => $rawOutput,
-                'error_output' => $pythonResult->errorOutput(),
+        $userId = $request->user()->id;
+        $recordAttempt = static function (string $status, array $output = [], array $reasons = [], ?int $datasetId = null) use ($userId, $catId, $signLabel): void {
+            InitialValidationAttempt::create([
+                'user_id' => $userId,
+                'dataset_id' => $datasetId,
+                'category_id' => $catId,
+                'sign_label' => $signLabel,
+                'status' => $status,
+                'indicators' => array_intersect_key($output, array_flip(['video', 'resolution', 'fps', 'brightness', 'blur', 'freeze'])),
+                'failure_reasons' => $reasons,
             ]);
-            $message = $output['message'] ?? 'Video tidak dapat dianalisis oleh sistem Computer Vision.';
+        };
+
+        try {
+            $pythonResult = Process::run([$pythonBinary, base_path('ai_validation/analyze_video.py'), $fullVideoPath]);
+            $output = json_decode($pythonResult->output(), true);
+            $systemFailure = !$pythonResult->successful() || !is_array($output)
+                || !is_bool($output['success'] ?? null)
+                || ($output['success'] && !in_array($output['validation_status'] ?? null, ['passed', 'failed'], true))
+                || (($output['validation_status'] ?? null) === 'passed'
+                    && !isset($output['video']['width'], $output['video']['height'], $output['video']['fps'],
+                        $output['video']['resolution_status'], $output['brightness']['score'], $output['brightness']['status'],
+                        $output['blur']['score'], $output['blur']['status'], $output['freeze']['percentage'], $output['freeze']['status']));
+        } catch (\Symfony\Component\Process\Exception\RuntimeException|\Illuminate\Process\Exceptions\ProcessTimedOutException) {
+            $systemFailure = true;
+            $output = null;
+        }
+
+        if ($systemFailure || !$output['success']) {
+            Storage::disk('dataset_candidates')->delete($path);
+            $message = $systemFailure
+                ? 'Sistem gagal menjalankan pemeriksaan teknis video.'
+                : ($output['message'] ?? 'Video tidak dapat dibaca oleh pemeriksaan teknis.');
+            $recordAttempt($systemFailure ? 'system_error' : 'quality_failed', [], [$message]);
+
             return $redirectWithError($message, 'dataset_file');
         }
 
-        $isPassed = ($output['validation_status'] === 'passed');
+        $isPassed = $output['validation_status'] === 'passed';
 
         // Logging detail hasil analisis OpenCV
         Log::info('OpenCV Video Validation Result:', [
@@ -232,7 +264,8 @@ class DatasetController extends Controller
         ]);
 
         if (!$isPassed) {
-            Storage::disk('public')->delete($path);
+            Storage::disk('dataset_candidates')->delete($path);
+            $recordAttempt('quality_failed', $output, $output['failure_reasons'] ?? []);
 
             session()->flash('failed_dataset', [
                 'title' => $title,
@@ -264,8 +297,8 @@ class DatasetController extends Controller
         }
 
         // 6. Simpan ke Database & Storage untuk Dataset yang Lolos Validasi Awal
-        $userId = auth()->id() ?? 1;
-        $dataset = $this->datasetService->storeDataset([
+        $datasetData = [
+            'requires_layered_validation' => true,
             'title' => $title,
             'category' => $categoryName,
             'subcategory' => $subcategory ?: null,
@@ -294,7 +327,18 @@ class DatasetController extends Controller
             'auto_validation_status' => 'passed',
             'validation_message' => 'Video memenuhi kriteria analisis kualitas teknis Computer Vision (OpenCV).',
             'status' => 'waiting_expert_validation',
-        ], $userId);
+        ];
+        try {
+            $dataset = DB::transaction(function () use ($datasetData, $userId, $recordAttempt, $output) {
+                $dataset = $this->datasetService->storeDataset($datasetData, $userId);
+                $recordAttempt('passed', $output, [], $dataset->id);
+
+                return $dataset;
+            });
+        } catch (\Throwable $error) {
+            Storage::disk('dataset_candidates')->delete($path);
+            throw $error;
+        }
 
         return redirect()->route('contributor.dataset.ai_check', [
             'id' => $dataset->id,

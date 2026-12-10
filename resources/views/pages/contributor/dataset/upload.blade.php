@@ -213,7 +213,7 @@
                                             <p class="font-bold text-slate-800 text-base mb-1">Seret dan letakkan file video di sini</p>
                                             <p class="text-xs text-slate-500 mb-4">atau</p>
                                             <button class="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs shadow-md pointer-events-none" type="button">Pilih Video</button>
-                                            <p class="text-[11px] text-slate-400 mt-4">Format didukung: MP4, MOV, AVI (Maksimal 10 MB)</p>
+                                            <p class="text-[11px] text-slate-400 mt-4">Format diterima: MP4, MOV, AVI, MKV, WebM (maksimal 10 MB). Resolusi minimum 1280 × 720 (atau 720 × 1280), 24 FPS, dan rerata pencahayaan global minimum 100/255. Untuk perekaman, disarankan MP4 dengan codec H.264 agar mudah diputar di browser. WebM dengan VP8 juga dapat digunakan. Ketajaman minimum 50 dengan maksimum 35% frame buram.</p>
                                         </div>
                                         <input accept="video/*" class="absolute inset-0 opacity-0 cursor-pointer" type="file" name="dataset_file" id="file-input-locked" required onchange="handleFileSelectLocked(this)">
                                     </div>
@@ -392,7 +392,7 @@
                                             <p class="font-bold text-slate-800 text-base mb-1">Seret dan letakkan file video di sini</p>
                                             <p class="text-xs text-slate-500 mb-4">atau</p>
                                             <button class="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs shadow-md pointer-events-none" type="button">Pilih Video</button>
-                                            <p class="text-[11px] text-slate-400 mt-4">Format didukung: MP4, MOV, AVI (Maksimal 10 MB)</p>
+                                            <p class="text-[11px] text-slate-400 mt-4">Format diterima: MP4, MOV, AVI, MKV, WebM (maksimal 10 MB). Resolusi minimum 1280 × 720 (atau 720 × 1280), 24 FPS, dan rerata pencahayaan global minimum 100/255. Untuk perekaman, disarankan MP4 dengan codec H.264 agar mudah diputar di browser. WebM dengan VP8 juga dapat digunakan. Ketajaman minimum 50 dengan maksimum 35% frame buram.</p>
                                         </div>
                                         <input accept="video/*" class="absolute inset-0 opacity-0 cursor-pointer" type="file" name="dataset_file" id="file-input-general" required onchange="handleFileSelectGeneral(this)">
                                     </div>

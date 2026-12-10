@@ -72,7 +72,7 @@
                             @endif
                         </div>
                         <p class="text-lg font-black text-slate-900">{{ $d['blur_status'] ?? 'Buram' }}</p>
-                        <p class="text-[11px] text-slate-400">Laplacian Score: {{ $d['blur_score'] ?? 42.0 }} (Min: > 50)</p>
+                        <p class="text-[11px] text-slate-400">Laplacian Score: {{ $d['blur_score'] ?? 42.0 }} (Min: ≥ 50)</p>
                     </div>
 
                     <!-- 3. Kelancaran -->
@@ -108,7 +108,7 @@
                 <div class="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-2">
                     <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Instruksi Upload Ulang:</h3>
                     <p class="text-xs text-slate-700 leading-relaxed font-medium">
-                        Video belum dapat diteruskan ke tahap validasi pakar SIBI. Silakan rekam dan upload ulang video dengan memperhatikan pencahayaan yang cukup, fokus kamera yang jernih, dan resolusi minimal 640x480 pada 24 FPS.
+                        Video belum dapat diteruskan ke tahap validasi pakar SIBI. Silakan rekam dan upload ulang video dengan memperhatikan pencahayaan yang cukup, fokus kamera yang jernih, dan resolusi dengan sisi panjang minimal 1280 piksel dan sisi pendek minimal 720 piksel, serta frame rate minimal 24 FPS.
                     </p>
                     <p class="text-[11px] text-slate-500 italic pt-1 border-t border-slate-200">
                         * Berkas ini tidak masuk antrean Pakar SIBI. Anda dapat mengunggah ulang video baru kapan saja melalui tombol di bawah ini.

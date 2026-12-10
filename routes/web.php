@@ -40,6 +40,7 @@ Route::get('/', function () {
 Route::get('/repository', [RepositoryController::class, 'index'])->name('repository.index');
 Route::get('/repository/{id}', [RepositoryController::class, 'show'])->name('repository.show');
 Route::get('/repository/{id}/download', [RepositoryController::class, 'download'])->name('repository.download');
+Route::get('/repository/{id}/media', [RepositoryController::class, 'media'])->name('repository.media');
 
 // Guest & Authentication Routes
 Route::controller(AuthController::class)->name('auth.')->group(function () {
@@ -97,6 +98,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::delete('/kebutuhan/{id}', [AdminController::class, 'destroyNeed'])->name('kebutuhan.destroy');
 
     Route::get('/pengguna', [AdminController::class, 'pengguna'])->name('pengguna.index');
+    Route::post('/pengguna', [\App\Http\Controllers\AdminUserController::class, 'store'])->name('pengguna.store');
+    Route::patch('/pengguna/{user}', [\App\Http\Controllers\AdminUserController::class, 'update'])->name('pengguna.update');
     Route::get('/laporan', [AdminController::class, 'laporan'])->name('laporan.index');
     Route::get('/repository', [AdminController::class, 'repository'])->name('repository.index');
     Route::delete('/repository/{id}', [AdminController::class, 'destroyRepositoryDataset'])->name('repository.destroy');
@@ -104,6 +107,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
 // Dataset & General Profile Routes
 Route::middleware(['auth'])->group(function () {
+    Route::get('/dataset/{dataset}/media', [DatasetController::class, 'media'])->name('dataset.media');
     Route::get('/dataset/{dataset}/validation-result', [DatasetController::class, 'validationResult'])->name('dataset.validation-result');
     Route::get('/dataset/{id}', [DatasetController::class, 'detail'])->name('dataset.detail');
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.index');

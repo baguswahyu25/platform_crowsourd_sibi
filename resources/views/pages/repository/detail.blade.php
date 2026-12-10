@@ -57,8 +57,7 @@
             <div class="lg:col-span-7 space-y-4">
                 <div class="bg-slate-900 rounded-3xl overflow-hidden shadow-lg border border-slate-800 aspect-video relative">
                     @if($dataset->has_video)
-                        <video controls controlsList="nodownload" preload="metadata" class="w-full h-full object-contain">
-                            <source src="{{ $dataset->video_url }}" type="{{ $dataset->video_mime_type }}">
+                        <video src="{{ $dataset->video_url }}" controls controlsList="nodownload" preload="metadata" class="w-full h-full object-contain">
                             Browser Anda tidak mendukung pemutar video.
                         </video>
                     @else
@@ -129,9 +128,9 @@
                             <span class="font-bold text-slate-700">{{ $dataset->contributor_code ?? ('Kontributor ' . $dataset->user_id) }}</span>
                         </div>
                         <div>
-                            <span class="text-slate-400 block text-[10px]">{{ $dataset->validation?->created_at ? 'Tanggal Validasi' : 'Tanggal Unggah' }}</span>
+                            <span class="text-slate-400 block text-[10px]">{{ $dataset->approval?->created_at ? 'Tanggal Validasi' : 'Tanggal Unggah' }}</span>
                             @php
-                                $valDate = optional($dataset->validation)->created_at ?? $dataset->created_at;
+                                $valDate = optional($dataset->approval)->created_at ?? $dataset->created_at;
                             @endphp
                             <span class="font-bold text-slate-700">{{ $valDate ? $valDate->format('d M Y, H:i') : '-' }}</span>
                         </div>
@@ -153,22 +152,22 @@
                     </div>
 
                     <p class="text-xs text-emerald-900 font-medium leading-relaxed">
-                        @if($dataset->validation)
+                        @if($dataset->approval)
                             Dataset ini tercatat telah diperiksa dan disetujui oleh Validator Pakar SIBI.
                         @else
                             Dataset historis ini berstatus tervalidasi. Catatan validator tidak tersedia.
                         @endif
                     </p>
 
-                    @if($dataset->validation)
+                    @if($dataset->approval)
                         <div class="bg-white/80 p-4 rounded-2xl border border-emerald-100 space-y-1.5 text-xs">
                             <span class="text-emerald-800 font-bold block">Catatan Evaluasi Pakar:</span>
                             <p class="text-slate-700 italic">
-                                "{{ $dataset->validation->feedback ?? 'Gerakan isyarat sangat presisi dan sesuai standar SIBI.' }}"
+                                "{{ $dataset->approval->feedback ?? 'Tidak ada komentar pakar.' }}"
                             </p>
                             <div class="pt-1 flex items-center justify-between text-[11px] text-slate-500">
-                                <span>Pakar: <strong>{{ optional($dataset->validation->validator)->name ?? 'Pakar Validator' }}</strong></span>
-                                <span>{{ $dataset->validation->created_at ? $dataset->validation->created_at->format('d M Y') : '-' }}</span>
+                                <span>Pakar: <strong>{{ optional($dataset->approval->validator)->name ?? 'Pakar Validator' }}</strong></span>
+                                <span>{{ $dataset->approval->created_at ? $dataset->approval->created_at->format('d M Y') : '-' }}</span>
                             </div>
                         </div>
                     @endif

@@ -80,6 +80,7 @@
                                 <x-badge type="validated" label="Tervalidasi Pakar" />
                             @elseif(($dataset->status->value ?? 'pending') === 'rejected')
                                 <x-badge type="rejected" label="Ditolak Pakar" />
+                                <p class="mt-1 whitespace-pre-wrap text-xs text-slate-700">{{ $dataset->validation?->feedback ?? $dataset->rejection_reason ?? "Tidak ada catatan." }}</p>
                             @elseif(($dataset->status->value ?? 'pending') === 'failed')
                                 <x-badge type="rejected" label="Gagal Validasi Awal" />
                             @elseif(($dataset->status->value ?? 'pending') === 'waiting_expert_validation')
@@ -102,4 +103,18 @@
             </tbody>
         </x-table>
     </div>
+    <section class="mt-6 rounded-2xl border bg-white p-5">
+        <h2 class="font-bold text-slate-900">20 percobaan pemeriksaan teknis terbaru</h2>
+        <ul class="mt-3 divide-y text-sm">
+            @forelse($attempts as $attempt)
+                <li class="py-2">
+                    #{{ $attempt->id }} · {{ $attempt->sign_label }} · {{ $attempt->created_at->format('d M Y H:i') }}
+                    <strong>{{ ['passed' => 'Lolos teknis', 'quality_failed' => 'Gagal kualitas', 'system_error' => 'Gangguan sistem'][$attempt->status] ?? $attempt->status }}</strong>
+                    @foreach($attempt->failure_reasons ?? [] as $reason)<p>{{ $reason }}</p>@endforeach
+                </li>
+            @empty
+                <li class="py-2">Belum ada percobaan tercatat.</li>
+            @endforelse
+        </ul>
+    </section>
 </x-app-layout>

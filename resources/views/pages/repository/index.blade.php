@@ -66,7 +66,7 @@
                     <!-- Feature Tags -->
                     <div class="pt-2 flex flex-wrap gap-3 text-xs font-semibold text-white">
                         <span class="px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-xs border border-white/20 flex items-center">
-                            <span class="material-symbols-outlined text-sm mr-1 text-emerald-300">check_circle</span> Terverifikasi Pakar SIBI
+                            <span class="material-symbols-outlined text-sm mr-1 text-emerald-300">check_circle</span> Repositori SIBI
                         </span>
                         <span class="px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-xs border border-white/20 flex items-center">
                             <span class="material-symbols-outlined text-sm mr-1 text-blue-300">video_library</span> Format Video Standar
@@ -188,19 +188,19 @@
                                 <div class="pt-3 border-t border-slate-100 flex flex-col space-y-2">
                                     <div class="flex items-center justify-between">
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px] border border-emerald-100">
-                                            <span class="material-symbols-outlined text-sm mr-1">check_circle</span> Terverifikasi
+                                            <span class="material-symbols-outlined text-sm mr-1">{{ $ds->approval ? 'check_circle' : 'history' }}</span> {{ $ds->approval ? 'Disetujui pakar' : 'Historis · tanpa catatan pakar' }}
                                         </span>
                                         @php
-                                            $valDate = optional($ds->validation)->created_at ?? $ds->created_at;
+                                            $valDate = optional($ds->approval)->created_at ?? $ds->created_at;
                                         @endphp
                                         <span class="text-[11px] text-slate-400 font-medium">
-                                            {{ $valDate ? ($ds->validation?->created_at ? 'Validasi: ' : 'Diunggah: ') . $valDate->format('d M Y') : '-' }}
+                                            {{ $valDate ? ($ds->approval?->created_at ? 'Validasi: ' : 'Diunggah: ') . $valDate->format('d M Y') : '-' }}
                                         </span>
                                     </div>
 
-                                    @if($ds->validation && $ds->validation->validator)
+                                    @if($ds->approval && $ds->approval->validator)
                                         <span class="text-[11px] text-slate-500 block">
-                                            Oleh: <strong class="text-slate-700 font-semibold">{{ $ds->validation->validator->name }}</strong>
+                                            Oleh: <strong class="text-slate-700 font-semibold">{{ $ds->approval->validator->name }}</strong>
                                         </span>
                                     @endif
                                 </div>

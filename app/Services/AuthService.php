@@ -19,8 +19,9 @@ class AuthService
 
     public function login(string $email, string $password): bool
     {
-        if (Auth::attempt(['email' => $email, 'password' => $password])) {
+        if (Auth::attempt(['email' => $email, 'password' => $password, 'is_active' => true])) {
             session()->regenerate();
+            session()->put("account_access_version", (int) Auth::user()->account_access_version);
             return true;
         }
 

@@ -29,7 +29,9 @@ class ContributorController extends Controller
     {
         $userId = auth()->id() ?? 0;
         $myDatasets = $this->datasetService->getUserDatasets($userId);
-        return view('pages.contributor.dataset.index', compact('myDatasets'));
+        $attempts = \App\Models\InitialValidationAttempt::where('user_id', $userId)->latest()->limit(20)->get();
+
+        return view('pages.contributor.dataset.index', compact('myDatasets', 'attempts'));
     }
 
     public function upload(Request $request): View|RedirectResponse

@@ -10,7 +10,7 @@ class DatasetRepository implements DatasetRepositoryInterface
 {
     public function all(): Collection
     {
-        return Dataset::with(['user', 'datasetNeed', 'validation'])->latest()->get();
+        return Dataset::with(['user', 'datasetNeed', 'validation', 'approval'])->latest()->get();
     }
 
     public function findById(int $id): ?Dataset

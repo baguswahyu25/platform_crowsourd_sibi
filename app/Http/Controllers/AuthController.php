@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AuthService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -326,31 +327,43 @@ class AuthController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok dengan kata sandi yang dimasukkan.',
         ]);
 
-        // Verifikasi Token
-        $record = DB::table('password_reset_tokens')->where('email', $request->email)->first();
+        $broker = config('auth.defaults.passwords');
+        $expiresAfter = (int) config("auth.passwords.{$broker}.expire", 60);
 
-        if (!$record || !Hash::check($request->token, $record->token)) {
+        $result = DB::transaction(function () use ($request, $expiresAfter): string {
+            $tokens = DB::table('password_reset_tokens')->where('email', $request->email);
+            $record = $tokens->lockForUpdate()->first();
+
+            if (!$record || !Hash::check($request->token, $record->token)) {
+                return 'invalid';
+            }
+
+            if (Carbon::parse($record->created_at)->addMinutes($expiresAfter)->lessThanOrEqualTo(now())) {
+                $tokens->delete();
+
+                return 'expired';
+            }
+
+            User::where('email', $request->email)->firstOrFail()->forceFill([
+                'password' => Hash::make($request->password),
+            ])->save();
+
+            $tokens->delete();
+
+            return 'reset';
+        });
+
+        if ($result === 'invalid') {
             return redirect()->back()->withErrors([
                 'email' => 'Token reset password tidak valid atau telah kedaluwarsa. Silakan minta link reset password baru.',
             ]);
         }
 
-        // Cek jika token sudah lebih dari 60 menit
-        if (now()->diffInMinutes($record->created_at) > 60) {
-            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+        if ($result === 'expired') {
             return redirect()->route('auth.forgot-password')->withErrors([
-                'email' => 'Link reset password telah kedaluwarsa (lebih dari 60 menit). Silakan minta link baru.',
+                'email' => 'Link reset password telah kedaluwarsa. Silakan minta link baru.',
             ]);
         }
-
-        // Perbarui Password Pengguna
-        $user = User::where('email', $request->email)->first();
-        $user->forceFill([
-            'password' => Hash::make($request->password),
-        ])->save();
-
-        // Hapus token yang sudah terpakai
-        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
 
         return redirect()->route('auth.login')->with('status', '✓ Kata sandi Anda berhasil diperbarui! Silakan masuk (login) menggunakan kata sandi baru Anda.');
     }

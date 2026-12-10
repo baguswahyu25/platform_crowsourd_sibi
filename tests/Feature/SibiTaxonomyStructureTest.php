@@ -57,6 +57,175 @@ class SibiTaxonomyStructureTest extends TestCase
         $this->refreshIsolatedDatabase();
     }
 
+    public function test_password_reset_enforces_configured_expiry_and_single_use(): void
+    {
+        $this->freezeTime(function () {
+            $broker = config('auth.defaults.passwords');
+            $this->assertSame(60, config("auth.passwords.{$broker}.expire"));
+
+            foreach ([0, 59, 60, 61, 120] as $minutes) {
+                $user = User::factory()->create();
+                $token = \Illuminate\Support\Str::random(64);
+                $oldHash = $user->password;
+                $password = 'Fixture!Updated98';
+                $payload = [
+                    'email' => $user->email, 'token' => $token,
+                    'password' => $password, 'password_confirmation' => $password,
+                ];
+                \Illuminate\Support\Facades\DB::table('password_reset_tokens')->insert([
+                    'email' => $user->email, 'token' => Hash::make($token),
+                    'created_at' => now()->subMinutes($minutes),
+                ]);
+
+                $this->from(route('auth.forgot-password'))->post(route('auth.reset-password.store'),
+                    array_replace($payload, ['token' => 'incorrect']))->assertSessionHasErrors('email');
+                $other = User::factory()->create();
+                $otherHash = $other->password;
+                $this->post(route('auth.reset-password.store'), array_replace($payload, ['email' => $other->email]))
+                    ->assertSessionHasErrors('email');
+                $this->assertSame($otherHash, $other->fresh()->password);
+
+                $response = $this->post(route('auth.reset-password.store'), $payload);
+                if ($minutes < 60) {
+                    $response->assertRedirect(route('auth.login'));
+                    $this->assertTrue(Hash::check($password, $user->fresh()->password));
+                } else {
+                    $response->assertRedirect(route('auth.forgot-password'))->assertSessionHasErrors('email');
+                    $this->assertSame($oldHash, $user->fresh()->password);
+                    $this->assertTrue(Hash::check('password', $user->fresh()->password));
+                }
+
+                $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+                $hash = $user->fresh()->password;
+                $this->post(route('auth.reset-password.store'), $payload)->assertSessionHasErrors('email');
+                $this->assertSame($hash, $user->fresh()->password);
+            }
+        });
+    }
+
+    public function test_admin_accounts_enforce_role_and_preserve_relations_on_deactivation(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $contributor = User::factory()->create(['role' => UserRole::CONTRIBUTOR]);
+        $payload = ['name' => 'Pengguna uji', 'email' => 'Fixture@Example.test', 'role' => 'validator',
+            'password' => 'Example!Fixture2026', 'password_confirmation' => 'Example!Fixture2026'];
+        $this->actingAs($contributor)->post(route('admin.pengguna.store'), $payload)->assertForbidden();
+        $this->actingAs($admin)->post(route('admin.pengguna.store'), $payload)->assertSessionHas('success');
+        $created = User::where('email', 'fixture@example.test')->firstOrFail();
+        $this->assertNull($created->email_verified_at);
+        $this->assertTrue(Hash::check($payload['password'], $created->password));
+        $this->post(route('admin.pengguna.store'), $payload)->assertSessionHasErrors('email');
+        $this->patch(route('admin.pengguna.update', $admin), ['is_active' => 0])->assertSessionHasErrors('is_active');
+        $this->patch(route('admin.pengguna.update', $admin), ['role' => 'contributor'])->assertSessionHasErrors('role');
+        $this->patch(route('admin.pengguna.update', $created), ['role' => 'contributor'])->assertSessionHas('success');
+        $this->assertSame(UserRole::CONTRIBUTOR, $created->fresh()->role);
+
+        $video = Dataset::create(['user_id' => $contributor->id, 'title' => 'QA', 'category' => 'Alfabet',
+            'sign_label' => 'A', 'file_path' => 'datasets/fixture.mp4']);
+        $this->patch(route('admin.pengguna.update', $contributor), ['is_active' => 0])->assertSessionHas('success');
+        $this->assertFalse($contributor->fresh()->is_active);
+        $this->assertDatabaseHas('datasets', ['id' => $video->id, 'user_id' => $contributor->id]);
+        Http::fake(['https://challenges.cloudflare.com/*' => Http::response(['success' => true])]);
+        config(['services.turnstile.site_key' => 'site-mock', 'services.turnstile.secret_key' => 'secret-mock']);
+        $this->actingAs($contributor->fresh())->get(route('profile.index'))->assertRedirect(route('auth.login'));
+        $this->assertGuest();
+        $this->post(route('auth.login.store'), [
+            'email' => $contributor->email, 'password' => 'password', 'cf-turnstile-response' => 'inactive-login',
+        ])->assertSessionHasErrors('email');
+        $this->actingAs($admin)->patch(route('admin.pengguna.update', $contributor), ['is_active' => 1])
+            ->assertSessionHas('success');
+        $this->assertTrue($contributor->fresh()->is_active);
+        $this->actingAs($contributor->fresh())->withSession(['account_access_version' => 0])
+            ->get(route('profile.index'))->assertRedirect(route('auth.login'));
+        $this->post(route('auth.login.store'), [
+            'email' => $contributor->email, 'password' => 'password', 'cf-turnstile-response' => 'reactivated-login',
+        ])->assertRedirect(route('contributor.dashboard'));
+        $this->get(route('profile.index'))->assertOk();
+    }
+
+    public function test_rejection_retains_metadata_feedback_and_private_repository_state(): void
+    {
+        Storage::fake('public')->put('datasets/candidate.mp4', 'fixture');
+        $this->seed(DatabaseSeeder::class);
+        $contributor = User::factory()->create(['role' => UserRole::CONTRIBUTOR]);
+        $validator = User::factory()->create(['role' => UserRole::VALIDATOR]);
+        $need = DatasetNeed::where('title', 'A')->firstOrFail();
+        $need->update(['current_count' => 1]);
+        $row = Dataset::create([
+            'user_id' => $contributor->id, 'dataset_need_id' => $need->id, 'category' => 'Alfabet',
+            'title' => 'Kandidat QA', 'sign_label' => 'A', 'file_path' => 'datasets/candidate.mp4',
+            'status' => DatasetStatus::WAITING_EXPERT_VALIDATION, 'auto_validation_status' => 'passed',
+            'requires_layered_validation' => true,
+        ]);
+        $this->actingAs($validator)->post(route('validator.process', $row), [
+            'status' => 'rejected', 'notes' => 'Komentar sintetis penolakan',
+        ])->assertSessionHas('success');
+        $this->assertDatabaseHas('validations', [
+            'dataset_id' => $row->id, 'validator_id' => $validator->id, 'status' => 'rejected',
+            'feedback' => 'Komentar sintetis penolakan',
+        ]);
+        $this->assertNotNull($row->validation->created_at);
+        $this->assertDatabaseHas('datasets', ['id' => $row->id, 'status' => 'rejected', 'dataset_need_id' => $need->id]);
+        $this->post(route('validator.process', $row), ['status' => 'rejected'])->assertSessionHas('error');
+        $this->assertSame(0, $need->fresh()->current_count);
+        $this->assertDatabaseCount('validations', 1);
+        $this->get(route('validator.riwayat'))->assertOk()->assertSee('Komentar sintetis penolakan');
+        $this->actingAs($contributor)->get(route('contributor.dataset.index'))->assertOk()->assertSee('Komentar sintetis penolakan');
+        $this->get(route('repository.show', $row))->assertNotFound();
+        $this->get(route('repository.download', $row))->assertNotFound();
+        Storage::disk('public')->assertExists('datasets/candidate.mp4');
+    }
+
+    public function test_only_new_layered_approvals_are_public_and_report_preserves_legacy_distinction(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::ADMIN]);
+        $common = ['user_id' => $user->id, 'category' => 'Alfabet', 'sign_label' => 'A',
+            'file_path' => 'datasets/legacy.mp4', 'status' => 'validated', 'auto_validation_status' => 'passed'];
+        $legacy = Dataset::create(['title' => 'Legacy QA', 'requires_layered_validation' => false] + $common);
+        $new = Dataset::create(['title' => 'Baru belum disetujui QA', 'requires_layered_validation' => true] + $common);
+        $this->get(route('repository.index'))->assertOk()->assertSee('Legacy QA')->assertDontSee('Baru belum disetujui QA');
+        $this->get(route('repository.show', $legacy))->assertOk()->assertSee('Catatan validator tidak tersedia');
+        $this->get(route('repository.show', $new))->assertNotFound();
+        $this->get(route('repository.download', $new))->assertNotFound();
+        $this->assertSame(0, Dataset::layeredValidated()->count());
+
+        \App\Models\InitialValidationAttempt::create([
+            'user_id' => $user->id, 'category_id' => 'word', 'sign_label' => 'Aku', 'status' => 'quality_failed',
+        ]);
+        $report = $this->actingAs($user)->get(route('admin.laporan.index', ['category' => 'alphabet']));
+        $report->assertOk()->assertSee('id="sibi-report-print"', false)->assertSee('window.print()', false)
+            ->assertViewHas('approvedCount', 0)
+            ->assertViewHas('attempts', fn ($a) => $a->sum() === 0);
+        $this->assertSame(1, preg_match('/<section id="sibi-report-print".*?<\/section>/s', $report->getContent(), $printed));
+        $this->assertStringNotContainsString($user->email, $printed[0]);
+    }
+
+    public function test_quality_failure_and_system_failure_are_persisted_without_candidate(): void
+    {
+        Storage::fake('public');
+        $this->seed(DatabaseSeeder::class);
+        $user = User::factory()->create(['role' => UserRole::CONTRIBUTOR]);
+        $this->actingAs($user);
+        $payload = ['category_id' => 'alphabet', 'subcategory' => 'Huruf', 'sign_label' => 'A'];
+        Process::fake(['*' => Process::sequence()
+            ->push(Process::result(output: json_encode(['success' => true, 'validation_status' => 'failed',
+                'brightness' => ['score' => 32], 'failure_reasons' => ['Fixture gelap']])))
+            ->push(Process::result(output: '', exitCode: 1))]);
+        $this->post(route('contributor.dataset.store'), $payload + [
+            'dataset_file' => UploadedFile::fake()->createWithContent('gelap.mp4', 'fixture'),
+        ])->assertRedirect();
+        $this->post(route('contributor.dataset.store'), $payload + [
+            'dataset_file' => UploadedFile::fake()->createWithContent('sistem.mp4', 'fixture'),
+        ])->assertSessionHasErrors('dataset_file');
+        $this->assertDatabaseCount('datasets', 0);
+        $attempts = \App\Models\InitialValidationAttempt::orderBy('id')->get();
+        $this->assertSame(['quality_failed', 'system_error'], $attempts->pluck('status')->all());
+        $this->assertSame(['Fixture gelap'], $attempts->first()->failure_reasons);
+        $this->assertSame(32, $attempts->first()->indicators['brightness']['score']);
+        $this->assertSame([], Storage::disk('public')->allFiles('datasets'));
+        $this->get(route('contributor.dataset.index'))->assertOk()->assertSee('Fixture gelap');
+    }
+
     public function test_master_taxonomy_counts_and_structure_match_specification(): void
     {
         $categories = SibiTaxonomyService::categories();
@@ -334,15 +503,34 @@ class SibiTaxonomyStructureTest extends TestCase
         $alphabet = Dataset::where('category', 'Alfabet')->firstOrFail();
         $sentence = Dataset::where('category', 'Kalimat')->firstOrFail();
 
+        $this->assertStringStartsWith('candidates/', $alphabet->file_path);
+        Storage::disk('public')->assertMissing($alphabet->file_path);
+        $this->assertNotNull($alphabet->privateMediaPath());
+        $this->get(route('dataset.media', $alphabet), ['Range' => 'bytes=0-31'])
+            ->assertStatus(206)->assertHeader('Content-Length', '32');
+        $other = User::factory()->create(['role' => UserRole::CONTRIBUTOR]);
+        $this->actingAs($other)->get(route('dataset.media', $alphabet))->assertForbidden();
+        $admin = User::factory()->create(['role' => UserRole::ADMIN]);
+        $this->actingAs($admin)->get(route('dataset.media', $alphabet))->assertOk();
+        $this->actingAs($validator)->get(route('dataset.media', $alphabet))->assertOk();
+        $this->get(route('repository.media', $alphabet))->assertNotFound();
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->get(route('dataset.media', $alphabet))->assertRedirect(route('auth.login'));
+        $this->get(route('repository.media', $alphabet))->assertNotFound();
+
         $this->actingAs($validator)->get(route('validator.antrean'))->assertOk();
         $this->post(route('validator.process', $alphabet), ['status' => 'validated'])->assertSessionHas('success');
         $this->post(route('validator.process', $sentence), ['status' => 'rejected'])->assertSessionHas('success');
-        $this->assertDatabaseMissing('datasets', ['id' => $sentence->id]);
+        $this->assertDatabaseHas('datasets', ['id' => $sentence->id, 'status' => 'rejected']);
+        $this->assertDatabaseHas('validations', ['dataset_id' => $sentence->id, 'validator_id' => $validator->id, 'status' => 'rejected']);
         $this->assertDatabaseHas('validations', ['dataset_id' => $alphabet->id, 'validator_id' => $validator->id, 'status' => 'validated']);
         $this->get(route('repository.index', ['category' => 'alphabet']))->assertOk()->assertSee($alphabet->title);
         $this->get(route('repository.index', ['category' => 'short_story']))->assertOk()->assertDontSee($alphabet->title);
         $this->get(route('repository.download', $alphabet))->assertOk()->assertDownload();
-        Storage::disk('public')->delete($alphabet->fresh()->file_path);
+        $this->get(route('repository.media', $alphabet), ['Range' => 'bytes=0-31'])->assertStatus(206);
+        $this->get(route('repository.media', $sentence))->assertNotFound();
+        Storage::disk('dataset_candidates')->delete($alphabet->fresh()->file_path);
         $this->get(route('repository.download', $alphabet))->assertNotFound();
     }
 

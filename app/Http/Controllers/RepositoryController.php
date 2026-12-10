@@ -15,10 +15,7 @@ class RepositoryController extends Controller
         $search = trim($request->query('search', ''));
         $category = trim($request->query('category', 'all'));
 
-        $query = Dataset::where(function ($q) {
-            $q->where('status', 'validated')
-              ->orWhere('status', \App\Enums\DatasetStatus::VALIDATED);
-        })->with(['user', 'datasetNeed', 'validation', 'validation.validator']);
+        $query = Dataset::publiclyAvailable()->with(['user', 'datasetNeed', 'approval.validator']);
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -40,20 +37,23 @@ class RepositoryController extends Controller
 
     public function show(int $id): View
     {
-        $dataset = Dataset::where(function ($q) {
-            $q->where('status', 'validated')
-              ->orWhere('status', \App\Enums\DatasetStatus::VALIDATED);
-        })->with(['user', 'datasetNeed', 'validation', 'validation.validator'])->findOrFail($id);
+        $dataset = Dataset::publiclyAvailable()->with(['user', 'datasetNeed', 'approval.validator'])->findOrFail($id);
 
         return view('pages.repository.detail', compact('dataset'));
     }
 
+    public function media(int $id): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $dataset = Dataset::publiclyAvailable()->findOrFail($id);
+        $path = $dataset->privateMediaPath();
+        abort_if($path === null, 404);
+
+        return response()->file($path, ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function download(int $id)
     {
-        $dataset = Dataset::where(function ($q) {
-            $q->where('status', 'validated')
-              ->orWhere('status', \App\Enums\DatasetStatus::VALIDATED);
-        })->findOrFail($id);
+        $dataset = Dataset::publiclyAvailable()->findOrFail($id);
 
         if (empty($dataset->file_path)) {
             abort(404, 'Berkas dataset tidak ditemukan.');
@@ -67,6 +67,13 @@ class RepositoryController extends Controller
         $ext = pathinfo($cleanPath, PATHINFO_EXTENSION) ?: ($dataset->file_type ?? 'mp4');
         $sanitizedLabel = Str::slug($dataset->sign_label ?? $dataset->title ?? 'dataset');
         $downloadFileName = "sibi-{$sanitizedLabel}-{$id}.{$ext}";
+
+        if ($dataset->usesPrivateMedia()) {
+            $path = $dataset->privateMediaPath();
+            abort_if($path === null, 404);
+
+            return response()->download($path, $downloadFileName);
+        }
 
         if (Storage::disk('public')->exists($cleanPath)) {
             return Storage::disk('public')->download($cleanPath, $downloadFileName);

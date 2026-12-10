@@ -24,7 +24,16 @@ class ValidationService
 
             $source = ltrim(str_replace(['public/', 'storage/'], '', $dataset->file_path), '/');
             if ($status === 'validated') {
-                $dataset->file_path = $this->publishVideo($source);
+                if ($dataset->usesPrivateMedia()) {
+                    $path = $dataset->privateMediaPath();
+                    if ($path === null || filesize($path) <= 0) {
+                        throw ValidationException::withMessages(['media' => 'Berkas video tidak tersedia. Dataset tetap dalam antrean.']);
+                    }
+
+                    DB::afterCommit(fn () => $this->publishPrivateVideo($dataset, $path));
+                } else {
+                    $dataset->file_path = $this->publishVideo($source);
+                }
                 $dataset->status = DatasetStatus::VALIDATED;
                 $dataset->save();
 
@@ -36,9 +45,10 @@ class ValidationService
                 ]);
             }
 
-            if ($source !== '') {
-                Storage::disk('public')->delete($source);
-            }
+            $dataset->update([
+                'status' => DatasetStatus::REJECTED,
+                'rejection_reason' => $notes,
+            ]);
 
             if ($dataset->dataset_need_id) {
                 DatasetNeed::whereKey($dataset->dataset_need_id)
@@ -46,11 +56,48 @@ class ValidationService
                     ->decrement('current_count');
             }
 
-            Validation::where('dataset_id', $datasetId)->delete();
-            $dataset->delete();
-
-            return null;
+            return Validation::create([
+                'dataset_id' => $datasetId,
+                'validator_id' => $validatorId,
+                'status' => 'rejected',
+                'feedback' => $notes,
+                'rejection_reason' => $notes,
+            ]);
         });
+    }
+
+    private function publishPrivateVideo(Dataset $dataset, string $path): void
+    {
+        $url = rtrim((string) config('filesystems.disks.r2.url'), '/');
+        if ($url === '' || !config('filesystems.disks.r2.key')
+            || !config('filesystems.disks.r2.secret') || !config('filesystems.disks.r2.bucket')) {
+            return;
+        }
+
+        try {
+            if (!Dataset::layeredValidated()->whereKey($dataset->id)->exists()) {
+                return;
+            }
+
+            $stream = fopen($path, 'rb');
+            if ($stream === false) {
+                return;
+            }
+
+            try {
+                $remote = Storage::disk('r2');
+                $target = 'repository/'.basename($path);
+                if ($remote->put($target, $stream) && $remote->size($target) === filesize($path)) {
+                    Dataset::layeredValidated()->whereKey($dataset->id)
+                        ->where('file_path', $dataset->file_path)
+                        ->update(['file_path' => $url.'/'.$target]);
+                }
+            } finally {
+                fclose($stream);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Publikasi ke R2 gagal. Video tetap tersedia melalui repository lokal.');
+        }
     }
 
     private function publishVideo(string $source): string

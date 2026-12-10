@@ -256,7 +256,18 @@ class AdminController extends Controller
             $datasets = $datasets->where('taxonomy_category_id', $category);
         }
 
-        return view('pages.admin.laporan.index', compact('datasets', 'category'));
+        $attempts = \App\Models\InitialValidationAttempt::query()
+            ->when($category !== null, fn ($query) => $query->where('category_id', $category))
+            ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $approvedCount = Dataset::layeredValidated()->when($category !== null,
+            fn ($query) => $query->forCategory($category))->count();
+        $reportTime = now();
+
+        $userCount = \App\Models\User::count();
+        $needCount = DatasetNeed::query()->when($category !== null,
+            fn ($query) => $query->where('category_id', $category))->count();
+
+        return view('pages.admin.laporan.index', compact('datasets', 'category', 'attempts', 'approvedCount', 'reportTime', 'userCount', 'needCount'));
     }
 
     public function repository(Request $request): View

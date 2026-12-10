@@ -55,11 +55,11 @@ def analyze_advanced_video(video_path):
         else:
             fps_status = "Di Bawah Standar"
 
-    # Evaluasi Smart Resolution SIBI Dataset Standard (Mendukung Potret HP & Lanskap, min 400px / 600px)
+    # Evaluasi Smart Resolution SIBI Dataset Standard (Mendukung Potret HP & Lanskap, min 720px / 1280px)
     max_dim = max(raw_width, raw_height)
     min_dim = min(raw_width, raw_height)
 
-    if max_dim < 600 or min_dim < 400:
+    if max_dim < 1280 or min_dim < 720:
         resolution_status = "Di Bawah Standar"
     else:
         resolution_status = "Sesuai Standar"
@@ -152,10 +152,10 @@ def analyze_advanced_video(video_path):
     freeze_percentage = float((freeze_frames / max(frame_count - 1, 1)) * 100)
 
     # Classification 1: Pencahayaan (Distribusi Frame Gelap / Terang)
-    if dark_ratio >= 0.25 or avg_subject_brightness < 65.0 or avg_brightness < 55.0:
+    if dark_ratio >= 0.25 or avg_subject_brightness < 65.0 or avg_brightness < 100.0:
         brightness_status = "Terlalu Gelap"
         brightness_passed = False
-        brightness_message = f"Pencahayaan pada area subjek terlalu gelap (Kecerahan subjek: {round(avg_subject_brightness, 1)}, {round(dark_ratio*100, 1)}% frame kurang cahaya)."
+        brightness_message = f"Pencahayaan belum memenuhi standar (rerata global: {avg_brightness:.2f}/255, minimum 100; rerata ROI: {avg_subject_brightness:.2f}/255, minimum 65; frame gelap: {dark_ratio*100:.1f}%, harus di bawah 25%)."
     elif bright_ratio >= 0.25 or avg_subject_brightness > 215.0 or avg_brightness > 215.0:
         brightness_status = "Terlalu Terang"
         brightness_passed = False
@@ -196,7 +196,7 @@ def analyze_advanced_video(video_path):
         failure_reasons.append("Video mengalami freeze / patah-patah secara signifikan.")
 
     if resolution_status == "Di Bawah Standar":
-        failure_reasons.append("Resolusi video di bawah standar minimal.")
+        failure_reasons.append("Resolusi video di bawah standar minimal (sisi panjang 1280 dan sisi pendek 720 piksel).")
 
     if fps_status != "Sesuai Standar":
         failure_reasons.append("Frame rate (FPS) video di bawah standar minimal (24 FPS).")

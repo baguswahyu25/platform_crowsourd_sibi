@@ -49,6 +49,7 @@ class Dataset extends Model
         'auto_validation_status',
         'validation_message',
         'rejection_reason',
+        'requires_layered_validation',
         // OVERALL STATUS
         'status',
     ];
@@ -57,6 +58,7 @@ class Dataset extends Model
     {
         return [
             'status' => DatasetStatus::class,
+            'requires_layered_validation' => 'boolean',
             'file_size' => 'integer',
             'video_duration' => 'float',
             'brightness_score' => 'float',
@@ -83,6 +85,20 @@ class Dataset extends Model
         return SibiTaxonomyService::isDynamic($this->taxonomy_category_id)
             ? null
             : SibiTaxonomyService::subcategoryName($this->category, $this->subcategory);
+    }
+
+    public function scopeLayeredValidated($query)
+    {
+        return $query->where('status', DatasetStatus::VALIDATED->value)
+            ->where('auto_validation_status', 'passed')
+            ->whereHas('validations', fn ($review) => $review->where('status', 'validated'));
+    }
+
+    public function scopePubliclyAvailable($query)
+    {
+        return $query->where('status', DatasetStatus::VALIDATED->value)
+            ->where(fn ($dataset) => $dataset->where('requires_layered_validation', false)
+                ->orWhere(fn ($candidate) => $candidate->layeredValidated()));
     }
 
     public function scopeForCategory($query, string $category)
@@ -119,10 +135,36 @@ class Dataset extends Model
     /**
      * Accessor untuk mendapatkan URL video publik secara dinamis.
      */
+    public function usesPrivateMedia(): bool
+    {
+        return str_starts_with((string) $this->file_path, 'candidates/');
+    }
+
+    public function privateMediaPath(): ?string
+    {
+        if (!preg_match('/\Acandidates\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+\z/', (string) $this->file_path)) {
+            return null;
+        }
+
+        $disk = Storage::disk('dataset_candidates');
+        $root = realpath($disk->path(''));
+        $file = realpath($disk->path($this->file_path));
+
+        return $root !== false && $file !== false
+            && str_starts_with($file, $root.DIRECTORY_SEPARATOR) && is_file($file)
+            ? $file : null;
+    }
+
     public function getVideoUrlAttribute(): ?string
     {
         if (empty($this->file_path)) {
             return null;
+        }
+
+        if ($this->usesPrivateMedia()) {
+            return self::publiclyAvailable()->whereKey($this->getKey())->exists()
+                ? route('repository.media', $this)
+                : route('dataset.media', $this);
         }
 
         if (str_starts_with($this->file_path, 'http://') || str_starts_with($this->file_path, 'https://')) {
@@ -140,6 +182,10 @@ class Dataset extends Model
     {
         if (empty($this->file_path)) {
             return false;
+        }
+
+        if ($this->usesPrivateMedia()) {
+            return $this->privateMediaPath() !== null;
         }
 
         if (str_starts_with($this->file_path, 'http://') || str_starts_with($this->file_path, 'https://')) {
@@ -180,6 +226,11 @@ class Dataset extends Model
     public function validation()
     {
         return $this->hasOne(Validation::class)->latestOfMany();
+    }
+
+    public function approval()
+    {
+        return $this->hasOne(Validation::class)->where('status', 'validated');
     }
 
     public function validations()

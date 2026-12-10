@@ -11,6 +11,11 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    protected $attributes = [
+        'is_active' => true,
+        'account_access_version' => 0,
+    ];
+
     protected $fillable = [
         'name',
         'email',

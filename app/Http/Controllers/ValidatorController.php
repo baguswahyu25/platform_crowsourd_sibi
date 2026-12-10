@@ -66,7 +66,7 @@ class ValidatorController extends Controller
 
         $msg = ($request->status === 'validated')
             ? 'Dataset berhasil divalidasi oleh Pakar SIBI dan masuk ke Repository Dataset.'
-            : 'Dataset ditolak oleh Pakar SIBI dan telah dibersihkan dari antrean.';
+            : 'Dataset ditolak oleh Pakar SIBI. Keputusan dan catatan tersimpan.';
 
         return redirect()->route('validator.antrean')->with('success', $msg);
     }
