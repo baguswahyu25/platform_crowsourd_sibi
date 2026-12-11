@@ -10,6 +10,7 @@ use App\Services\DatasetService;
 use App\Services\SibiTaxonomyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
@@ -136,18 +137,15 @@ class DatasetController extends Controller
         }
 
         // 3. Cek Kevalidan Berkas Video PHP sebelum Validasi Form Request
-        if ($request->hasFile('dataset_file')) {
-            $file = $request->file('dataset_file');
-            if (!$file || !$file->isValid()) {
-                $errorCode = $file ? $file->getError() : UPLOAD_ERR_NO_FILE;
-                $errorMsg = match ($errorCode) {
-                    UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas video melebihi batas maksimum pengunggahan server (10 MB). Silakan pilih video yang lebih kecil.',
-                    UPLOAD_ERR_PARTIAL => 'Pengunggahan berkas video terputus. Silakan coba lagi.',
-                    UPLOAD_ERR_NO_FILE => 'Berkas video tidak ditemukan. Silakan pilih berkas video.',
-                    default => 'Berkas video tidak valid atau gagal diunggah ke server. Silakan periksa kembali berkas Anda.',
-                };
-                return $redirectWithError($errorMsg, 'dataset_file');
-            }
+        $file = $request->file('dataset_file');
+        if ($file instanceof UploadedFile && !$file->isValid()) {
+            $errorMsg = match ($file->getError()) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Ukuran berkas video melebihi batas unggahan server. Batas maksimum aplikasi adalah 10 MB.',
+                UPLOAD_ERR_PARTIAL => 'Pengunggahan berkas video terputus. Silakan coba lagi.',
+                UPLOAD_ERR_NO_FILE => 'Berkas video tidak ditemukan. Silakan pilih berkas video.',
+                default => 'Berkas video tidak valid atau gagal diunggah ke server. Silakan periksa kembali berkas Anda.',
+            };
+            return $redirectWithError($errorMsg, 'dataset_file');
         }
 
         // 4. Validasi Form Request Berkas Video (Maksimal 10 MB / 10240 KB)

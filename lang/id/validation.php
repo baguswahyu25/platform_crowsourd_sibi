@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'uploaded' => 'Ukuran berkas video yang diunggah melebihi batas maksimum (3 MB) atau gagal diunggah ke server.',
+    'uploaded' => 'Berkas :attribute gagal diunggah. Silakan coba lagi.',
     'max' => [
         'file' => 'Ukuran berkas :attribute tidak boleh lebih besar dari :max kilobita.',
     ],
